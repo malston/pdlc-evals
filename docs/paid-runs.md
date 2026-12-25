@@ -188,7 +188,8 @@ This writes `grading.jsonl` in the run folder, beside `results.jsonl`, with one 
 | `reference` | `expected.md` |
 | `correctness`, `completeness`, `grounded` | null, for you to fill in |
 
-Set each of the last three to `"pass"` or `"fail"`. The labels later feed evalkit's calibration.
+Set each of the last three to `"pass"` or `"fail"`. The labels later feed evalkit's calibration. The [judge
+check](#check-the-judge-against-the-grades) uses them now.
 
 - The command never fills a label and never replaces a `grading.jsonl` that exists.
 - It leaves out the judge's scores and reasons, so you grade without seeing them.
@@ -200,3 +201,47 @@ Set each of the last three to `"pass"` or `"fail"`. The labels later feed evalki
 For `grounded`, pass a summary whose every statement is true in the case, also when the reference leaves it out and only
 the transcript shows it. The judge sees only the reference, so expect it to disagree there. A summary that calls you by a
 name from your own instruction files is not wrong for that.
+
+## Check the judge against the grades
+
+With the grades filled in, you can see where the judge and the grades disagree. This starts no coordinator, and needs
+neither `PDLC_EVALS_LIVE` nor an empty work folder:
+
+```
+uv run python -m pdlc_evals.judge_check runs/coordinator-restart/<run id>
+```
+
+**This is free.** It prints each prompt that the judge would get and its size, then the number of calls that a paid check
+would make. It calls no API and needs no key. To call the judge, add `--paid`:
+
+```
+uv run --extra live python -m pdlc_evals.judge_check runs/coordinator-restart/<run id> --paid
+```
+
+**A paid check costs one judge call for each summary**, so 20 for a full run, billed to your API key. It prints the number
+before the first call, and saves the scores in `runs/judge-check/<run id>/`. Then it prints:
+
+- for each dimension, how many summaries the judge and the grade agree on
+- every disagreement, with the judge's reason
+- each planted mistake, and whether the judge failed the summary in that mistake's dimension
+- each judge call that failed, which counts neither as agreement nor as disagreement
+
+The case description and the reference come from `cases/restart/` as it is now, not from the saved run, so you can change
+an `expected.md` and see the effect. A trial that ended as an error is skipped and counted.
+
+The exit code is 0 when every call worked, also when the judge disagrees. It is 1 when a call failed, and 2 when the setup
+or a file is wrong, such as a grade that is still null. That is found before any call.
+
+### Made-up summaries
+
+`--summaries <file>` checks summaries that you wrote yourself, alone or together with a run folder. The file is a JSON
+list, and each entry holds:
+
+| Field | What it holds |
+| :- | :- |
+| `id` | a name that no other summary has; a trial's is `<case id>-<trial>` |
+| `state` | a folder name in `cases/restart/` |
+| `output` | the text of the summary |
+| `evidence` | an object with what the coordinator saw; the judge does not use it yet |
+| `correctness`, `completeness`, `grounded` | `"pass"` or `"fail"` |
+| `mistake` | null, or the planted mistake: `{"dimension": "grounded", "text": "what is wrong"}`, in a dimension graded `"fail"` |
