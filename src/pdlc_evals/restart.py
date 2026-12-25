@@ -135,7 +135,7 @@ def restart_eval(cases_dir: Path, *, launch: LaunchConfig | None = None, client:
         description="The pdlc coordinator's restart procedure, on four fixture states",
         dataset=Dataset(examples, name="restart"),
         task=CoordinatorTask({case.id: case.spec for case in cases}, launch, paid_judge=client is None),
-        scorers=[*SCORERS, restart_judge(client)],
+        scorers=[*SCORERS, restart_judge(client, launch.plugin_dir if launch else None)],
         runner_options={
             "pass_example": True,
             "concurrency": 1,

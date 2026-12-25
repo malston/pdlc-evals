@@ -64,6 +64,7 @@ REFUSE_VAR = "PDLC_EVALS_REFUSE_REAL_CLAUDE"
 REAL_CLAUDE = ("claude", "claude-kit")
 # The model every run asks for, by its full name. This is the one place to change it.
 MODEL = "claude-opus-5-6"
+OPENING_MESSAGE = "go"
 DANGEROUS_FLAGS = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions")
 
 # Passed through from the parent environment; LC_* too. Nothing else is.
@@ -266,7 +267,7 @@ def build_command(case: CaseRoot, config: LaunchConfig) -> list[str]:
         "--disallowedTools", "mcp__*", "WebFetch", "WebSearch",
         "--strict-mcp-config", "--no-session-persistence",
         "--max-budget-usd", f"{config.budget_usd:.2f}", "--max-turns", str(config.max_turns),
-        "go",
+        OPENING_MESSAGE,
     ]
 
 

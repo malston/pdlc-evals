@@ -7,7 +7,8 @@
 The summaries come from a saved run whose grading.jsonl is filled in, from a
 JSON list of made-up summaries, or from both. The case's description and the
 reference answer always come from cases/restart/<state>/ as it is now, so a
-change of expected.md shows here.
+change of expected.md shows here. The coordinator's role comes from the plugin
+checkout, so PDLC_PLUGIN_DIR must be set.
 
 Without --paid it prints each prompt the judge would get, and calls no API.
 With --paid it makes one judge call per summary, prints where the judge and the
@@ -26,7 +27,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-from evalkit import Dataset, Example, JudgeClient, Runner, RunResult
+from evalkit import Dataset, Example, JudgeClient, LLMJudge, Runner, RunResult
 from evalkit.judge import SYSTEM_PROMPT
 
 from .cases import RestartCase, load_cases
@@ -151,6 +152,13 @@ def report(result: RunResult) -> str:
                      for title, lines in sections if lines)
 
 
+def _prompt(judge: LLMJudge, example: Example, output: Any) -> str:
+    try:
+        return judge.build_prompt(example, output)
+    except (ValueError, OSError) as exc:
+        raise ValueError(f"{example.id}: {exc}") from None
+
+
 def main(argv: list[str] | None = None, *, client: JudgeClient | None = None, repo: Path = REPO) -> int:
     """client and repo are for offline tests; a real check leaves both out."""
     parser = argparse.ArgumentParser(prog="judge_check", description="Compare the judge with graded summaries.")
@@ -167,11 +175,13 @@ def main(argv: list[str] | None = None, *, client: JudgeClient | None = None, re
         if args.summaries:
             found += made_up_summaries(args.summaries, cases)
         dataset = Dataset((example for example, _ in found), name="judge-check")
+        outputs = {example.id: output for example, output in found}
+        judge = restart_judge(client)
+        # Every one before the first paid call, so a prompt that cannot be built costs nothing.
+        prompts = {example.id: _prompt(judge, example, outputs[example.id]) for example in dataset}
     except (ValueError, OSError) as exc:
         print(f"judge_check: error: {exc}", file=sys.stderr)
         return 2
-    outputs = {example.id: output for example, output in found}
-    judge = restart_judge(client)
     calls = len(dataset) * judge.samples
     counts = f"summaries: {len(dataset)}"
     if skipped:
@@ -179,7 +189,7 @@ def main(argv: list[str] | None = None, *, client: JudgeClient | None = None, re
 
     if not args.paid:
         for example in dataset:
-            prompt = judge.build_prompt(example, outputs[example.id])
+            prompt = prompts[example.id]
             print(f"===== {example.id}: {len(SYSTEM_PROMPT) + len(prompt)} characters =====\n"
                   f"--- system prompt ---\n{SYSTEM_PROMPT}\n--- prompt ---\n{prompt}\n")
         print(f"{counts}\njudge calls a paid check (--paid) would make: {calls}")

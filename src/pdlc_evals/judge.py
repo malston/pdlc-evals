@@ -1,8 +1,9 @@
 """The LLM judge of the coordinator's restart summary.
 
-It sees three things: the case's description as the input, expected.md as the
-reference answer, and the coordinator's final text as the response. Nothing
-else from the run reaches it.
+It sees four things: the case's description as the input, expected.md as the
+reference answer, the coordinator's final text as the response, and, in a block
+of its own, the evidence: what the coordinator saw before it wrote that text
+(evidence.py). It grades the final text only.
 
 The client is evalkit's own anthropic_judge. Its SDK reads ANTHROPIC_API_KEY
 from the shell that starts the run; no file here may hold the key.
@@ -13,8 +14,12 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import os
+from pathlib import Path
+from typing import Any
 
-from evalkit import COMPLETENESS, CORRECTNESS, Dimension, JudgeClient, LLMJudge, anthropic_judge
+from evalkit import COMPLETENESS, CORRECTNESS, Dimension, Example, JudgeClient, LLMJudge, anthropic_judge
+
+from .evidence import evidence_block, scrubber, trial_evidence
 
 # evalkit's defaults at 24e2d0d, named here so a change is one edit.
 JUDGE_MODEL = "claude-opus-5-5"
@@ -61,13 +66,32 @@ def setup_problems() -> list[str]:
 
 
 def final_text(output: dict) -> str:
-    return output["result_text"] or "(the run ended with no final text)"
+    """The summary, its paths written as those in the evidence are; a made-up one is written that way already."""
+    text = output["result_text"] or "(the run ended with no final text)"
+    return text if "evidence" in output else scrubber(output["case_root"])(text)
 
 
-def restart_judge(client: JudgeClient | None = None) -> LLMJudge:
-    """The judge, with evalkit's anthropic client unless a test passes a stub: any (system, prompt, schema) -> str."""
-    return LLMJudge(DIMENSIONS, client=client or anthropic_judge(JUDGE_MODEL, effort=JUDGE_EFFORT),
-                    samples=JUDGE_SAMPLES, instructions=INSTRUCTIONS, format_output=final_text)
+class RestartJudge(LLMJudge):
+    """evalkit's judge, with the evidence of each summary in front of evalkit's own prompt."""
+
+    def __init__(self, *args: Any, plugin_dir: Path | None, **options: Any) -> None:
+        super().__init__(*args, **options)
+        self.plugin_dir = plugin_dir
+
+    def build_prompt(self, example: Example, output: Any) -> str:
+        """Raises ValueError or OSError when the evidence cannot be read or is too long."""
+        evidence = output["evidence"] if "evidence" in output else trial_evidence(output)
+        block = evidence_block(evidence, self.plugin_dir or os.environ.get("PDLC_PLUGIN_DIR"))
+        return f"{block}\n\n{super().build_prompt(example, output)}"
+
+
+def restart_judge(client: JudgeClient | None = None, plugin_dir: Path | None = None) -> RestartJudge:
+    """The judge, with evalkit's anthropic client unless a test passes a stub: any (system, prompt, schema) -> str.
+
+    plugin_dir is the plugin checkout, $PDLC_PLUGIN_DIR when left out.
+    """
+    return RestartJudge(DIMENSIONS, client=client or anthropic_judge(JUDGE_MODEL, effort=JUDGE_EFFORT),
+                        samples=JUDGE_SAMPLES, instructions=INSTRUCTIONS, format_output=final_text, plugin_dir=plugin_dir)
 
 
 def judge_settings(judge: LLMJudge) -> dict:

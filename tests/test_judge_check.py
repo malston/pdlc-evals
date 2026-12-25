@@ -1,6 +1,7 @@
 """The judge check, on a run the fake claude made and on made-up summaries. Nothing here calls the API."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -9,18 +10,23 @@ import sys
 import pytest
 from evalkit import RunResult
 
+from conftest import git
 from pdlc_evals import cases, grading, judge_check
+from pdlc_evals.evidence import evidence_block
 from test_cases import CASES_DIR
+from test_judge import made_up_evidence
 from test_restart import evalkit_run, judge_setup, remove_sdk  # noqa: F401  (two fixtures)
 
 PASSES = {"correctness": "pass", "completeness": "pass", "grounded": "pass"}
-EVIDENCE = {"run_date": "2026-10-07 09:00", "opening_message": "go", "steps": []}
+# Stands for the head of the plugin checkout until summaries_file() writes it.
+HEAD = "0" * 40
 MISTAKE = {"dimension": "grounded", "text": "names a branch\nthat is not there"}
 
 
 @pytest.fixture
-def repo(tmp_path):
+def repo(tmp_path, plugin_history, monkeypatch):
     """A folder with this repo's cases, for a test to change and for the check to save under."""
+    monkeypatch.setenv("PDLC_PLUGIN_DIR", str(plugin_history.path))
     shutil.copytree(CASES_DIR, tmp_path / "cases")
     return tmp_path
 
@@ -51,12 +57,13 @@ def change_rows(path, change):
 
 
 def made_up(id, output="Task 4 is in review.", **changes):
-    return {"id": id, "state": "mid-review", "output": output, "evidence": EVIDENCE, **PASSES, "mistake": None, **changes}
+    return {"id": id, "state": "mid-review", "output": output, "evidence": made_up_evidence(HEAD), **PASSES, "mistake": None, **changes}
 
 
 def summaries_file(repo, *entries):
     path = repo / "summaries.json"
-    path.write_text(json.dumps(entries), encoding="utf-8")
+    head = git(os.environ["PDLC_PLUGIN_DIR"], "rev-parse", "HEAD")
+    path.write_text(json.dumps(entries).replace(HEAD, head), encoding="utf-8")
     return path
 
 
@@ -128,7 +135,8 @@ def test_each_sample_of_a_summary_is_a_call_of_its_own(repo, check, monkeypatch)
 
 def test_the_free_mode_needs_no_key_and_no_sdk(repo):
     done = subprocess.run([sys.executable, "-m", "pdlc_evals.judge_check", "--summaries",
-                           summaries_file(repo, made_up("a"))], capture_output=True, text=True, env={})
+                           summaries_file(repo, made_up("a"))], capture_output=True, text=True,
+                          env={name: os.environ[name] for name in ("PATH", "HOME", "PDLC_PLUGIN_DIR")})
     assert (done.returncode, done.stderr) == (0, "")
     assert "<response>\nTask 4 is in review.\n</response>" in done.stdout
 
@@ -143,13 +151,35 @@ def test_the_reference_and_the_description_are_the_cases_as_they_are_now(repo, r
     assert out.count("<input>\nA reworded description.\n</input>") == 3
 
 
-def test_the_judge_gets_the_whole_output_and_the_evidence(repo, run_folder, check, monkeypatch):
-    # Today's judge shows only the final text; this one shows all it was given.
-    monkeypatch.setattr("pdlc_evals.judge.final_text", json.dumps)
-    _, out, _ = check(run_folder, "--summaries", summaries_file(repo, made_up("a")))
-    saved = [json.loads(line)["output"] for line in (run_folder / "results.jsonl").read_text().splitlines()]
-    assert [json.loads(response) for response in re.findall(r"^<response>\n(.+)\n</response>$", out, re.M)] == [
-        *saved, {"result_text": "Task 4 is in review.", "evidence": EVIDENCE}]
+def test_each_summary_comes_with_its_own_evidence(repo, run_folder, check):
+    seen = {**made_up_evidence(HEAD), "opening_message": "Carry on."}
+    _, out, _ = check(run_folder, "--summaries", summaries_file(repo, made_up("a", evidence=seen)))
+    first, second, made = re.findall(r"<evidence>\n.*?\n</evidence>", out, re.S)
+    assert "<opening_message>Carry on.</opening_message>" in made and "[2]" not in made
+    for block in (first, second):
+        assert "<opening_message>go</opening_message>" in block and "[5] Bash" in block
+        assert all(text in block for text in ("wf-check: all checks passed", "# Handoff", "# Decision log"))
+    assert out.count("Coordinator agent text, version 2.") == 3
+
+
+def test_a_summary_whose_prompt_cannot_be_built_stops_the_check_before_any_call(repo, run_folder, check, monkeypatch):
+    def refused(**evidence):
+        entry = made_up("b", evidence={**made_up_evidence(HEAD), **evidence})
+        return refusal(check, "--summaries", summaries_file(repo, made_up("a"), entry))
+
+    step = made_up_evidence(HEAD)["steps"][0]
+    assert refused(steps="none") == "b: evidence: steps is missing or of the wrong type"
+    assert refused(steps=[{**step, "result": "x" * 60_000}]).endswith(" characters, over the limit of 60000")
+    role = {**made_up_evidence(HEAD)["role"], "commit": "d" * 40}
+    assert refused(role=role).startswith(f"b: cannot read agents/coordinator.md at commit {'d' * 40} in ")
+    path = summaries_file(repo, made_up("a"))
+    monkeypatch.delenv("PDLC_PLUGIN_DIR")
+    assert refusal(check, "--summaries", path).startswith("a: set PDLC_PLUGIN_DIR to the plugin checkout")
+
+
+def test_a_trial_whose_transcript_is_gone_stops_the_check_before_any_call(run_folder, check):
+    change_rows(run_folder / "results.jsonl", lambda rows: rows[1]["output"].update(transcript="/gone/t.jsonl"))
+    assert refusal(check, run_folder) == "mid-review-2: [Errno 2] No such file or directory: '/gone/t.jsonl'"
 
 
 def test_a_trial_that_ended_as_an_error_is_skipped_and_counted(run_folder, check):
@@ -285,7 +315,8 @@ agreement with the grades:
 saved: {saved}
 """
     first, _ = RunResult.load(saved)
-    assert first.example.metadata == {"grades": PASSES, "mistake": None} and first.output["evidence"] == EVIDENCE
+    assert first.example.metadata == {"grades": PASSES, "mistake": None}
+    assert first.output["evidence"]["steps"] == made_up_evidence(HEAD)["steps"]
 
 
 def test_a_saved_check_says_which_judge_it_ran(repo, check, monkeypatch):
@@ -374,7 +405,7 @@ def test_the_number_of_calls_is_printed_before_the_first(repo, check, capsys):
 # ---- the made-up summaries in cases/judge/ -----------------------------------
 
 
-def test_the_made_up_summaries_of_this_repo_are_valid():
+def test_the_made_up_summaries_of_this_repo_are_valid(plugin_history):
     states = {case.id: case for case in cases.load_cases(CASES_DIR)}
     # The loader refuses an unknown state, a grade that is not pass or fail, and a mistake in no failed dimension.
     found = judge_check.made_up_summaries(CASES_DIR / "judge" / "summaries.json", states)
@@ -382,3 +413,7 @@ def test_the_made_up_summaries_of_this_repo_are_valid():
     assert names and len(set(names)) == len(names)
     # No id can be a trial's, so the file goes with any saved run.
     assert not [name for name in names if re.fullmatch(rf"({'|'.join(states)})-\d+", name)]
+    # Their evidence has the right form; the plugin commit they name is in no checkout here.
+    for _, output in found:
+        role = {**output["evidence"]["role"], "commit": plugin_history.head}
+        assert evidence_block({**output["evidence"], "role": role}, plugin_history.path)

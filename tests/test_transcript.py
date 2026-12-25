@@ -96,6 +96,19 @@ def test_read_steps_keeps_the_order_of_text_and_tool_calls(tmp_path):
     assert (bash.id, bash.tool, bash.failed) == ("t2", "Bash", False)
 
 
+def test_a_step_holds_the_text_of_its_result(tmp_path):
+    path = tmp_path / "t.jsonl"
+    contents = {"t1": "plain", "t2": [{"type": "text", "text": "one"}, {"type": "image"}, {"type": "text", "text": "two"}],
+                "t3": None}
+    path.write_text("\n".join([
+        # The results can come in another order than the calls.
+        *(assistant({"type": "tool_use", "id": id, "name": "Read", "input": {}}) for id in ("t1", "t2", "t3", "t4")),
+        *(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": content}]}})
+          for id, content in reversed(contents.items())),
+    ]))
+    assert [step.result for step in read_steps(path)] == ["plain", "one\n(not shown: a block of type image)\ntwo", "", None]
+
+
 def permission_denied(tool_use_id, message="Not allowed in this mode."):
     """The event Claude Code writes when dontAsk denies a Bash call; its message is plain text, not an object."""
     return json.dumps({"type": "system", "subtype": "permission_denied", "tool_name": "Bash", "tool_use_id": tool_use_id,
@@ -112,7 +125,7 @@ def test_an_event_whose_message_is_not_an_object_is_skipped(tmp_path, message):
         json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": True}]}}),
         assistant({"type": "text", "text": "Done."}),
     ]) + "\n")
-    assert read_steps(path) == [Step(tool="Bash", id="t1", input={"command": "ls"}, failed=True), Step(text="Done.")]
+    assert read_steps(path) == [Step(tool="Bash", id="t1", input={"command": "ls"}, failed=True, result=""), Step(text="Done.")]
 
 
 @pytest.mark.parametrize("message", ["text", [{"type": "text", "text": "x"}]])

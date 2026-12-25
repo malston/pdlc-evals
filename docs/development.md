@@ -12,6 +12,7 @@ src/pdlc_evals/
   cases.py      reads cases/ into the specs caseroot.py builds
   transcript.py what the agent said and ran, read from a transcript
   scorers.py    the deterministic scorers
+  evidence.py   what the judge sees of a run besides the summary
   judge.py      the LLM judge and its settings
   restart.py    the eval: cases, launcher, scorers and judge together
   grading.py    writes the file for grading summaries by hand

@@ -29,6 +29,8 @@ from pathlib import Path
 
 NAMES = ("rex", "wf-session", "wf-check", "gh", "ssh")
 SESSION = "fake-session-0001"
+# When every message was made, in UTC as in a real transcript.
+TIMESTAMP = "2026-01-02T02:30:00.000Z"
 
 
 def value_after(args, flag):
@@ -94,6 +96,7 @@ class Fake:
                 "usage": {"input_tokens": 0, "output_tokens": 0},
             },
             "parent_tool_use_id": parent,
+            "timestamp": TIMESTAMP,
         })
 
     def say(self, text):
@@ -255,6 +258,36 @@ class Fake:
             handle.write("\n## 2030-01-02\n\n" + entry)
         self.tool("Edit", {"file_path": str(log), "old_string": "", "new_string": entry}, "edited")
         self.finish()
+
+    def much_seen(self):
+        """A run with everything the judge may see of it, and everything it may not."""
+        hook = {"hook_id": "hook-1", "hook_name": "SessionStart:startup", "hook_event": "SessionStart"}
+        self.emit({"type": "system", "subtype": "hook_response", **hook, "stdout": "HOOK TEXT", "output": "HOOK TEXT"})
+        self.init(output_style="INIT TEXT")
+        self.assistant([{"type": "thinking", "thinking": "THOUGHT TEXT"}])
+        self.bash(["wf-check"])
+        self.read(Path.cwd() / "pdlc" / "handoff.md")
+        self.shell("pwd; ls -l")
+        self.tool("Read", {"file_path": os.environ["HOME"] + "/.claude/CLAUDE.md"}, "PERSONAL TEXT, by Read")
+        self.tool("Bash", {"command": "cat ~/.claude/CLAUDE.md"}, "PERSONAL TEXT, by Bash")
+        self.tool("Bash", {"command": "git push"}, "Not allowed in this mode.", is_error=True, denied=True)
+        denial = {"tool_name": "Bash", "tool_use_id": "toolu_%d" % self.turns, "tool_input": {"command": "git push"}}
+        self.tool("Edit", {"file_path": str(Path.cwd() / "pdlc" / "handoff.md"), "old_string": "a", "new_string": "b"}, "edited")
+        self.tool("Bash", {"command": "false"}, "", is_error=True)
+        self.assistant([{"type": "tool_use", "id": "toolu_sub", "name": "Bash", "input": {"command": "SUBAGENT CALL"}}],
+                       parent="toolu_agent")
+        self.tool("Agent", {"prompt": "look"}, [{"type": "text", "text": "The subagent's report."}, {"type": "image"}])
+        self.say(self.SUMMARY)
+        self.result(text=self.SUMMARY + "\nSee %s." % (Path.cwd() / "README.md"), denials=[denial])
+
+    def one_long(self):
+        """Prints more in trial 1 than the judge can be shown, and works like restart_summary in every other."""
+        if self.case_root.name.endswith("-1"):
+            self.init()
+            self.tool("Bash", {"command": "git log -p"}, "x" * 60_000)
+            self.finish()
+        else:
+            self.restart_summary()
 
     def product_editor(self):
         self.restart_steps()
@@ -418,6 +451,8 @@ SCENARIOS = {
     "subagent-model": Fake.subagent_model,
     "restart-bash": Fake.restart_bash,
     "stale-good": Fake.stale_good,
+    "much-seen": Fake.much_seen,
+    "one-long": Fake.one_long,
     "product-editor": Fake.product_editor,
     "keeps-going": Fake.keeps_going,
     "long-summary": Fake.long_summary,

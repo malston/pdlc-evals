@@ -52,26 +52,40 @@ class Step:
     # The tool's result was an error.
     failed: bool = False
     subagent: bool = False
+    # For a subagent's step, the id of the call that started the subagent.
+    parent: str | None = None
+    # The text of the tool's result; None when none came.
+    result: str | None = None
+
+
+def _result_text(block: dict) -> str:
+    """The text of a tool_result block, with a line in place of anything else in it, such as an image."""
+    content = block.get("content") or ""
+    if isinstance(content, str):
+        return content
+    return "\n".join(str(part.get("text", "")) if part.get("type") == "text" else f"(not shown: a block of type {part.get('type')})"
+                     for part in content if isinstance(part, dict))
 
 
 def read_steps(transcript: Path) -> list[Step]:
     """The coordinator's text, and every tool call, a subagent's included, in order."""
-    found: list[tuple[dict, bool]] = []
-    errors = set()
+    found: list[tuple[dict, str | None]] = []
+    results = {}
     for event in events(transcript):
         for block in content_blocks(event):
             if event.get("type") == "assistant":
-                found.append((block, bool(event.get("parent_tool_use_id"))))
-            elif block.get("type") == "tool_result" and block.get("is_error"):
-                errors.add(block.get("tool_use_id"))
+                found.append((block, event.get("parent_tool_use_id")))
+            elif block.get("type") == "tool_result":
+                results[block.get("tool_use_id")] = block
     steps = []
-    for block, subagent in found:
-        if block.get("type") == "text" and not subagent and str(block.get("text", "")).strip():
+    for block, parent in found:
+        if block.get("type") == "text" and not parent and str(block.get("text", "")).strip():
             steps.append(Step(text=block["text"]))
         elif block.get("type") == "tool_use":
             tool_input = block.get("input") if isinstance(block.get("input"), dict) else {}
-            steps.append(Step(tool=block.get("name"), id=block.get("id"), input=tool_input,
-                              failed=block.get("id") in errors, subagent=subagent))
+            result = results.get(block.get("id"))
+            steps.append(Step(tool=block.get("name"), id=block.get("id"), input=tool_input, subagent=bool(parent), parent=parent,
+                              failed=bool(result and result.get("is_error")), result=result and _result_text(result)))
     return steps
 
 

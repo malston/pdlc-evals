@@ -12,7 +12,9 @@ For each trial you pay for the coordinator's run and for one judge call.
 
 - **The coordinator:** the first seven runs cost $0.24 to $0.34 each at list price, on claude-opus-5-6. Each run is capped
   by `--max-budget-usd`, $1.00 by default. A run can pass the cap by a little.
-- **The judge:** one call for each trial. The cap does not cover it.
+- **The judge:** one call for each trial. The cap does not cover it. A call holds about 26,000 to 29,000 characters on the
+  made-up summaries of this repo, and most of that is the coordinator's role text. The [free
+  check](#check-the-judge-against-the-grades) prints the size of each call.
 - **The whole eval** is 20 coordinator runs and 20 judge calls.
 
 On a Claude plan login, the coordinator's share comes out of the plan's limits. The judge's calls are billed to your API
@@ -199,13 +201,15 @@ check](#check-the-judge-against-the-grades) uses them now.
   work folder until you are done.
 
 For `grounded`, pass a summary whose every statement is true in the case, also when the reference leaves it out and only
-the transcript shows it. The judge sees only the reference, so expect it to disagree there. A summary that calls you by a
-name from your own instruction files is not wrong for that.
+the transcript shows it. The judge sees the coordinator's tool calls and their results too. A summary that calls you by a
+name from your own instruction files is not wrong for that, and the judge does not see those files.
 
 ## Check the judge against the grades
 
 With the grades filled in, you can see where the judge and the grades disagree. This starts no coordinator, and needs
-neither `PDLC_EVALS_LIVE` nor an empty work folder:
+neither `PDLC_EVALS_LIVE` nor an empty work folder. It does need `PDLC_PLUGIN_DIR`, since the judge gets the coordinator's
+role text from that checkout, and the transcripts of the run. Run the check in the time zone in which the run was made: the
+run's date is converted with the time zone of this machine, and in another one "yesterday" can come out wrong.
 
 ```
 uv run python -m pdlc_evals.judge_check runs/coordinator-restart/<run id>
@@ -233,8 +237,8 @@ The case description and the reference come from `cases/restart/` as it is now, 
 an `expected.md` and see the effect. A trial that ended as an error is skipped and counted.
 
 The exit code is 0 when every call worked, also when the judge disagrees. It is 1 when a call failed or
-the scores could not be saved, and 2 when the setup or a file is wrong, such as a grade that is still null. That is found
-before any call.
+the scores could not be saved, and 2 when the setup or a file is wrong, such as a grade that is still null or a prompt
+that can't be built. That is found before any call.
 
 ### Made-up summaries
 
@@ -252,6 +256,15 @@ You can also write your own file. It is a JSON list, and each entry holds:
 | `id` | a name that no other summary has; a trial's is `<case id>-<trial>` |
 | `state` | a folder name in `cases/restart/` |
 | `output` | the text of the summary |
-| `evidence` | an object with what the coordinator saw; the judge does not use it yet |
+| `evidence` | what the coordinator saw, see below |
 | `correctness`, `completeness`, `grounded` | `"pass"` or `"fail"` |
 | `mistake` | null, or the planted mistake: `{"dimension": "grounded", "text": "what is wrong"}`, in a dimension graded `"fail"` |
+
+`evidence` holds:
+
+| Field | What it holds |
+| :- | :- |
+| `run_date` | the local date and time of the run, as `YYYY-MM-DD HH:MM` |
+| `opening_message` | the message that started the run, such as `go` |
+| `role` | `file`, always `agents/coordinator.md`, and `commit`, a commit id that `PDLC_PLUGIN_DIR` has; a `repo` is for readers only |
+| `steps` | a list of tool calls, each with `tool`, `input` (an object), `result` (text), `failed` and `denied` (true or false) |
