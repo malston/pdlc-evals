@@ -1,7 +1,7 @@
 """Compare the judge with summaries that already have grades. Starts no coordinator.
 
     uv run python -m pdlc_evals.judge_check runs/coordinator-restart/<run id>
-    uv run python -m pdlc_evals.judge_check --summaries <file>
+    uv run python -m pdlc_evals.judge_check --summaries cases/judge/summaries.json
     uv run --extra live python -m pdlc_evals.judge_check runs/coordinator-restart/<run id> --paid
 
 The summaries come from a saved run whose grading.jsonl is filled in, from a

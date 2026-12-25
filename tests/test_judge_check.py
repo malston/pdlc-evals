@@ -9,7 +9,7 @@ import sys
 import pytest
 from evalkit import RunResult
 
-from pdlc_evals import grading, judge_check
+from pdlc_evals import cases, grading, judge_check
 from test_cases import CASES_DIR
 from test_restart import evalkit_run, judge_setup, remove_sdk  # noqa: F401  (two fixtures)
 
@@ -299,3 +299,16 @@ def test_the_number_of_calls_is_printed_before_the_first(repo, check, capsys):
 
     check("--summaries", summaries_file(repo, made_up("a"), made_up("b")), "--paid", judge=judge)
     assert printed == ["summaries: 2\njudge calls: 2\n", ""]
+
+
+# ---- the made-up summaries in cases/judge/ -----------------------------------
+
+
+def test_the_made_up_summaries_of_this_repo_are_valid():
+    states = {case.id: case for case in cases.load_cases(CASES_DIR)}
+    # The loader refuses an unknown state, a grade that is not pass or fail, and a mistake in no failed dimension.
+    found = judge_check.made_up_summaries(CASES_DIR / "judge" / "summaries.json", states)
+    names = [example.id for example, _ in found]
+    assert names and len(set(names)) == len(names)
+    # No id can be a trial's, so the file goes with any saved run.
+    assert not [name for name in names if re.fullmatch(rf"({'|'.join(states)})-\d+", name)]

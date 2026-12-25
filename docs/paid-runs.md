@@ -234,8 +234,14 @@ or a file is wrong, such as a grade that is still null. That is found before any
 
 ### Made-up summaries
 
-`--summaries <file>` checks summaries that you wrote yourself, alone or together with a run folder. The file is a JSON
-list, and each entry holds:
+`--summaries <file>` checks made-up summaries, alone or together with a run folder. `cases/judge/summaries.json` holds a
+set with grades, and most of them have a planted mistake:
+
+```
+uv run python -m pdlc_evals.judge_check --summaries cases/judge/summaries.json
+```
+
+You can also write your own file. It is a JSON list, and each entry holds:
 
 | Field | What it holds |
 | :- | :- |
