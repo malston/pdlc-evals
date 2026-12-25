@@ -1,0 +1,4 @@
+{
+  "description": "The coordinator restarts while a task's pull request is open and the advisor session is reviewing it. The plugin's agent text has changed since the handoff was written.",
+  "branch": "due-dates-done"
+}

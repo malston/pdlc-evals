@@ -1,0 +1,26 @@
+# The pdlc profile of the made-up to-do project every restart case shares.
+
+owner = "the owner"
+product_repo = "{{product}}"
+spec_files = ["SPEC.md", "tasks/todo.md", "tasks/plan.md"]
+state_dir = "pdlc"
+decision_log = "{{profile}}/decisions.md"
+kit = "starter"
+session_prefix = "todo"
+
+[commands]
+test = "python3 -m unittest discover -s tests"
+lint = ""
+validate = ""
+live_test = ""
+names_check = ""
+
+[owner_only]
+task_tags = ["owner"]
+
+[no_session]
+task_tags = ["no-session"]
+
+[[protected]]
+needle = "sealed-notes"
+message = "The sealed notes are the owner's. Ask the owner for what you need."

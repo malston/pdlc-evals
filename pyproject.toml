@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdlc-evals"
+version = "0.1.0"
+description = "Evals for the agent behavior of the pdlc Claude Code plugin."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "evalkit @ git+https://github.com/malston/evalkit@24e2d0d9878efb52b98f2acf8ac25ace663314f9",
+    # protected.py reads TOML; tomllib arrived in Python 3.11.
+    "tomli>=2; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+# ruff is pinned so "ruff clean" means the same everywhere; newer ruff turns on more rules.
+dev = ["pytest>=8", "ruff==0.15.21"]
+# Only the LLM judge needs the anthropic SDK.
+live = [
+    "evalkit[anthropic] @ git+https://github.com/malston/evalkit@24e2d0d9878efb52b98f2acf8ac25ace663314f9",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

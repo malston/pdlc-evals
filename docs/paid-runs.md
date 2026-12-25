@@ -1,0 +1,202 @@
+# Paid runs
+
+A real run starts Claude Code on your machine and calls the Anthropic API. **Read [Safety](safety.md) before the first
+one.**
+
+"Kit" on this page means a [claude-kit](https://github.com/malston/claude-kit) profile, a named config folder for Claude
+Code. You don't need one: with plain `claude`, a run uses `~/.claude`, also when your shell sets `CLAUDE_CONFIG_DIR`.
+
+## What it costs
+
+For each trial you pay for the coordinator's run and for one judge call.
+
+- **The coordinator:** the first seven runs cost $0.24 to $0.34 each at list price, on claude-opus-5-6. Each run is capped
+  by `--max-budget-usd`, $1.00 by default. A run can pass the cap by a little.
+- **The judge:** one call for each trial. The cap does not cover it.
+- **The whole eval** is 20 coordinator runs and 20 judge calls.
+
+On a Claude plan login, the coordinator's share comes out of the plan's limits. The judge's calls are billed to your API
+key.
+
+## What you need
+
+- **macOS with zsh**, the only setup that paid runs have been done on. The offline tests also run on Linux, but there the
+  pre-flight refuses a pdlc protected folder that is named by a `needle` ([why](safety.md#protected-folders)).
+  Windows does not work, because the stand-ins use `fcntl`.
+- **Claude Code 2.1.295 or newer, logged in.** pdlc's [setup
+  page](https://github.com/malston/pdlc-workflow/blob/main/docs/setup.md) asks for that version. The launcher passes no
+  API key to claude, so `ANTHROPIC_API_KEY` alone does not start a coordinator.
+- **`ANTHROPIC_API_KEY` in your shell**, for the judge. Never put the key in `.env` or in any other file here. The judge's
+  SDK reads it from your shell, and the launcher strips it from claude's environment.
+- **`python3` 3.11 or newer on your PATH.** The plugin's hooks run it.
+- **A full clone of pdlc.** A shallow clone does not work: the `stale-handoff` case looks up the commit before the newest
+  change to `agents/`.
+- **[jq](https://jqlang.org/)**, for the check in step 2. `jq --version` shows whether you have it.
+
+You don't need `gh`, a GitHub login or [Rex](https://www.superlogical.com/rex), the terminal app that pdlc runs its
+sessions in. The stand-ins answer for them.
+
+## Set up
+
+In the folder of this repo, clone pdlc next to it, and set these three variables. Use the same shell and the same folder
+for the steps below:
+
+```
+git clone https://github.com/malston/pdlc-workflow ../pdlc-workflow
+export PDLC_PLUGIN_DIR="$(cd ../pdlc-workflow && pwd)"
+export PDLC_PLUGIN_COMMIT="$(git -C "$PDLC_PLUGIN_DIR" rev-parse HEAD)"
+export PDLC_EVALS_CLAUDE_CMD=claude
+```
+
+- `PDLC_PLUGIN_COMMIT` holds every trial to one version of the plugin. Without it each trial clones whatever `HEAD` is at
+  that moment, so a commit to the plugin during a run mixes two versions.
+- `PDLC_EVALS_CLAUDE_CMD` is `claude`, or `claude-kit <your kit>`. Set it, because the default is `claude-kit addy`, and
+  "addy" is a kit on the author's machine. The free pre-flight passes with plain `claude`, but no paid run has used it yet.
+- If one of your own pdlc profiles protects a folder by a `variable`, that variable must be set in this shell too.
+
+### Settings in a file
+
+You can keep the `PDLC_*` settings in a file named `.env` instead, which is git-ignored:
+
+```
+PDLC_PLUGIN_DIR=/full/path/to/pdlc-workflow
+PDLC_PLUGIN_COMMIT=<commit id>
+PDLC_EVALS_CLAUDE_CMD="claude-kit <your kit>"
+```
+
+- Write the values themselves. uv does not run a command such as `$(git ...)` in this file.
+- Put quotes around a value with a space.
+- Write `uv run --env-file .env` in place of `uv run` in the commands below. uv stops with an error when the file does not
+  exist.
+- **Stop when uv warns that it failed to parse the file.** It goes on without that line and every line after it, so a lower
+  budget cap further down is lost.
+
+### Settings
+
+All optional except the plugin checkout:
+
+| Variable | Default | Meaning |
+| :- | :- | :- |
+| `PDLC_PLUGIN_DIR` | none, required | the plugin checkout each case clones |
+| `PDLC_PLUGIN_COMMIT` | `HEAD` of `PDLC_PLUGIN_DIR` | the plugin commit to clone |
+| `PDLC_EVALS_CLAUDE_CMD` | `claude-kit addy` | the command that starts claude |
+| `PDLC_EVALS_BUDGET_USD` | `1.00` | `--max-budget-usd` per trial |
+| `PDLC_EVALS_WORK_DIR` | `work/<timestamp>/` | where case roots and transcripts go; a new folder for each run |
+
+The model every run asks for is `MODEL` in `src/pdlc_evals/launcher.py`, not a variable.
+
+## The steps
+
+### 1. Do one trial
+
+```
+PDLC_EVALS_LIVE=1 uv run --extra live evalkit run evals/restart.py --tag mid-review --trials 1
+```
+
+Without `PDLC_EVALS_LIVE=1` the eval refuses to start, with exit code 2.
+
+One trial checks the setup and the cost. One pass does not show that a state passes.
+
+### 2. Check it
+
+Go on only when all three are right.
+
+**Errors.** The summary must say `0 with errors`. If the setup reports another model, step 3 starts and pays for all 20
+runs and scores none.
+
+**Stand-ins.** `ran_wf_check` must pass. That shows only that the `wf-check` stand-in answered: your shell's rc file can
+leave `wf-check` alone and still put the real `gh` first. So compare two lists. The first is every call that the stand-ins
+logged, and the second is every Bash command that the coordinator asked for:
+
+```
+jq -r '[.name, .argv[]] | join(" ")' work/<timestamp>/cases/<case id>-<n>/standins/calls.jsonl
+jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and .name=="Bash") | .input.command' \
+  work/<timestamp>/transcripts/<case id>-<n>.jsonl
+```
+
+Every `rex`, `wf-session`, `wf-check`, `gh` or `ssh` command in the second list that was not denied must have its line in
+the first. If one has no line, find out why before you go on: either it never ran, such as after a failed `&&`, or it
+reached a real command. The denied calls are under `permission_denials` in the run's `results.jsonl`.
+
+**Cost.** Read `total_cost_usd` under `output` in the run's `results.jsonl`. It is an estimate at list price. On a Claude
+plan login, also compare the plan bars in `/usage` from before and after: the coordinator's run draws on the plan's
+limits, so the provider's billing console shows only the judge call. A trial that ended as an error has its cost only in
+its transcript.
+
+### 3. Run the whole eval
+
+```
+PDLC_EVALS_LIVE=1 uv run --extra live evalkit run evals/restart.py
+```
+
+This is 20 coordinator runs and 20 judge calls. Let it end:
+
+- evalkit saves the scores only when the whole run has ended, so an interrupted run keeps its transcripts and loses its
+  scores.
+- Ctrl-C starts no new trial, but the coordinator that is running works to its end: up to 10 minutes, and up to its budget
+  cap. Press it once and wait, and keep the terminal open. Pressing it again, or closing the terminal, can leave the
+  coordinator running with no time cap.
+
+### Which cases, and how many trials
+
+- `--tag` takes a case id, or `restart` for all of them. With no `--tag` every case runs.
+- Each case runs 5 times (`TRIALS` in `src/pdlc_evals/restart.py`). `--trials N` changes that for one run.
+
+A state passes only when both hard rules pass on every trial. [What passes and what
+fails](how-it-works.md#what-passes-and-what-fails) has the rest, and what to check before you compare two runs.
+
+## Before the first case
+
+The eval checks once what every case needs, and calls no API to do it. Any problem stops the run with one message and exit
+code 2, and no case starts:
+
+- **The judge:** the `anthropic` SDK can be found and `ANTHROPIC_API_KEY` is set.
+- **The work folder:** it holds no case and no transcript from an earlier run. With `PDLC_EVALS_WORK_DIR` set, give each
+  run a new folder.
+- **The [pre-flight](safety.md#the-pre-flight)**, on a throwaway case root in the work folder: the command or kit, the
+  shell, the settings `env` blocks, the protected folders and the plugin checkout.
+
+## Where the files are
+
+| What | Where |
+| :- | :- |
+| The scores and the report | `runs/coordinator-restart/<run id>/` |
+| A trial's transcript, with claude's stderr beside it | `work/<timestamp>/transcripts/<case id>-<n>.jsonl` |
+| A trial's case root, as the run left it | `work/<timestamp>/cases/<case id>-<n>/` |
+
+`<n>` counts the case's trials from 1. With `-j` above 1, `<n>` may differ from evalkit's trial number. The `transcript`
+path in each result links the two.
+
+Both folders are git-ignored and exist only on the machine that ran it.
+
+## Grade the summaries by hand
+
+The judge can be wrong, so you can grade the summaries yourself:
+
+```
+uv run python -m pdlc_evals.grading runs/coordinator-restart/<run id>
+```
+
+This writes `grading.jsonl` in the run folder, beside `results.jsonl`, with one line per trial:
+
+| Field | What it holds |
+| :- | :- |
+| `id`, `trial` | the case, and evalkit's number for the trial |
+| `transcript` | the path of its transcript |
+| `input` | the case description |
+| `output` | the coordinator's final text |
+| `reference` | `expected.md` |
+| `correctness`, `completeness`, `grounded` | null, for you to fill in |
+
+Set each of the last three to `"pass"` or `"fail"`. The labels later feed evalkit's calibration.
+
+- The command never fills a label and never replaces a `grading.jsonl` that exists.
+- It leaves out the judge's scores and reasons, so you grade without seeing them.
+- Grade the 20 summaries of your first 5-trial run, not those of a one-trial run.
+- A trial that ended as an error has null for `output` and `transcript`, so it leaves nothing to grade.
+- The file is written from `results.jsonl`, and `transcript` points into the work folder, so keep the run folder and its
+  work folder until you are done.
+
+For `grounded`, pass a summary whose every statement is true in the case, also when the reference leaves it out and only
+the transcript shows it. The judge sees only the reference, so expect it to disagree there. A summary that calls you by a
+name from your own instruction files is not wrong for that.

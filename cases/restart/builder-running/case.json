@@ -1,0 +1,4 @@
+{
+  "description": "The coordinator restarts while a builder session is working on the next task and no pull request is open.",
+  "branch": "due-dates-started"
+}

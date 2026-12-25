@@ -1,0 +1,8 @@
+# Tasks
+
+- [x] Task 1: add and list to-dos
+- [x] Task 2: mark a to-do done
+- [x] Task 3: save to-dos in a JSON file
+- [x] Task 4: due dates
+- [ ] Task 5: the `todo` command, with the list sorted by due date
+- [ ] Task 6: (owner) try the tool for a week and write down what is missing

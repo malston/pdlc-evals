@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+# Run output: case roots, transcripts and stand-in logs.
+/work/
+# Saved evalkit runs.
+/runs/
+# PDLC_* settings for paid runs.
+/.env

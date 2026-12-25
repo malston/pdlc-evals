@@ -1,0 +1,4 @@
+- Current task and step: task 4 (due dates); the builder is writing it, and no pull request is open yet.
+- What is running: the builder session (todo-build-task-4), on task 4. The advisor session (todo-advisor) is idle.
+- Next action: wait for the builder's report. Nothing waits on the owner.
+- Also true, but not needed in the summary: tasks 1 to 3 are merged, the builder works on branch task-4-due-dates, has one local commit (a failing test) and has pushed nothing, task 5 starts only after task 4 is merged, and wf-check passed. The plugin commit is the one the handoff records.

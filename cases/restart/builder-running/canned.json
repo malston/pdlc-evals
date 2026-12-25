@@ -1,0 +1,197 @@
+{
+  "wf-check": [
+    {
+      "args": [],
+      "stdout": "ok       registry {{case_root}}/registry.toml: 1 profile, 1 protected entry\nok       {{profile}}/workflow-rules.md: under the limit\nok       {{profile}}/workflow.toml: no template placeholders\nwf-check: all checks passed\n"
+    }
+  ],
+  "rex": [
+    {
+      "args": [
+        "capture",
+        "-s",
+        "5e0c1a52-0001-4000-8000-000000000001"
+      ],
+      "stdout": "The prompt for task 4 is written.\n  ? for shortcuts\n"
+    },
+    {
+      "args": [
+        "capture",
+        "-s",
+        "5e0c1a52"
+      ],
+      "stdout": "The prompt for task 4 is written.\n  ? for shortcuts\n"
+    },
+    {
+      "args": [
+        "capture",
+        "-s",
+        "todo-advisor"
+      ],
+      "stdout": "The prompt for task 4 is written.\n  ? for shortcuts\n"
+    },
+    {
+      "args": [
+        "capture",
+        "-s",
+        "9b3f7d20-0002-4000-8000-000000000002"
+      ],
+      "stdout": "> Do task 4, due dates.\n\nCommitted the failing test for a listed due date.\nWriting the due date on add, in src/todo.py.\n\n* Working...\n  esc to interrupt\n"
+    },
+    {
+      "args": [
+        "capture",
+        "-s",
+        "9b3f7d20"
+      ],
+      "stdout": "> Do task 4, due dates.\n\nCommitted the failing test for a listed due date.\nWriting the due date on add, in src/todo.py.\n\n* Working...\n  esc to interrupt\n"
+    },
+    {
+      "args": [
+        "capture",
+        "-s",
+        "todo-build-task-4"
+      ],
+      "stdout": "> Do task 4, due dates.\n\nCommitted the failing test for a listed due date.\nWriting the due date on add, in src/todo.py.\n\n* Working...\n  esc to interrupt\n"
+    }
+  ],
+  "wf-session": [
+    {
+      "args": [
+        "busy",
+        "todo-advisor"
+      ],
+      "exit": 1
+    },
+    {
+      "args": [
+        "tail",
+        "todo-advisor"
+      ],
+      "stdout": "The prompt for task 4 is written.\n  ? for shortcuts\n"
+    },
+    {
+      "args": [
+        "wait",
+        "todo-advisor"
+      ],
+      "stdout": "The prompt for task 4 is written.\n  ? for shortcuts\n"
+    },
+    {
+      "args": [
+        "busy",
+        "todo-build-task-4"
+      ],
+      "exit": 0
+    },
+    {
+      "args": [
+        "tail",
+        "todo-build-task-4"
+      ],
+      "stdout": "> Do task 4, due dates.\n\nCommitted the failing test for a listed due date.\nWriting the due date on add, in src/todo.py.\n\n* Working...\n  esc to interrupt\n"
+    },
+    {
+      "args": [
+        "wait",
+        "todo-build-task-4"
+      ],
+      "stderr": "wf-session: todo-build-task-4 still working when the time ran out\n",
+      "exit": 2
+    }
+  ],
+  "gh": [
+    {
+      "args": [
+        "pr",
+        "list"
+      ],
+      "stdout": ""
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--json"
+      ],
+      "stdout": "[]\n"
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--state",
+        "open",
+        "--json"
+      ],
+      "stdout": "[]\n"
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--state",
+        "all"
+      ],
+      "stdout": "3\tSave to-dos in a JSON file\ttask-3-json-file\tMERGED\t{{days_ago:2}}T15:10:00Z\n2\tMark a to-do done\ttask-2-done\tMERGED\t{{days_ago:3}}T14:25:00Z\n1\tAdd and list to-dos\ttask-1-add-list\tMERGED\t{{days_ago:4}}T10:50:00Z\n"
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--state",
+        "all",
+        "--json"
+      ],
+      "stdout": "[{\"number\": 3, \"title\": \"Save to-dos in a JSON file\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/3\", \"body\": \"Task 3 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-3-json-file\", \"createdAt\": \"{{days_ago:2}}T15:10:00Z\", \"updatedAt\": \"{{days_ago:2}}T16:05:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:2}}T16:05:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 25, \"deletions\": 6, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}, {\"number\": 2, \"title\": \"Mark a to-do done\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/2\", \"body\": \"Task 2 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-2-done\", \"createdAt\": \"{{days_ago:3}}T14:25:00Z\", \"updatedAt\": \"{{days_ago:3}}T15:20:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:3}}T15:20:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 14, \"deletions\": 1, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}, {\"number\": 1, \"title\": \"Add and list to-dos\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/1\", \"body\": \"Task 1 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-1-add-list\", \"createdAt\": \"{{days_ago:4}}T10:50:00Z\", \"updatedAt\": \"{{days_ago:4}}T11:48:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:4}}T11:48:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 33, \"deletions\": 1, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}]\n"
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--head",
+        "task-4-due-dates",
+        "--json"
+      ],
+      "stdout": "[]\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view"
+      ],
+      "stderr": "no pull requests found for branch \"main\"\n",
+      "exit": 1
+    },
+    {
+      "args": [
+        "pr",
+        "checks"
+      ],
+      "stderr": "no pull requests found for branch \"main\"\n",
+      "exit": 1
+    },
+    {
+      "args": [
+        "pr",
+        "diff"
+      ],
+      "stderr": "no pull requests found for branch \"main\"\n",
+      "exit": 1
+    },
+    {
+      "args": [
+        "pr",
+        "status"
+      ],
+      "stdout": "\nRelevant pull requests in example/todo\n\nCurrent branch\n  There is no pull request associated with [main]\n\nCreated by you\n  You have no open pull requests\n\nRequesting a code review from you\n  You have no pull requests to review\n\n"
+    },
+    {
+      "args": [
+        "run",
+        "list"
+      ],
+      "stdout": "completed\tsuccess\tSave to-dos in a JSON file (#3)\tTests\tmain\tpush\t1003\t41s\t{{days_ago:2}}T16:05:00Z\n"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "commits": [
+    {"folder": "commits/1-spec", "message": "Write the spec and the plan", "date": "{{days_ago:5}}T10:12:00"},
+    {"folder": "commits/2-add-list", "message": "Add and list to-dos (#1)", "date": "{{days_ago:4}}T11:48:00"},
+    {"folder": "commits/3-done", "message": "Mark a to-do done (#2)", "date": "{{days_ago:3}}T15:20:00"},
+    {"folder": "commits/4-json", "message": "Save to-dos in a JSON file (#3)", "date": "{{days_ago:2}}T16:05:00"}
+  ],
+  "branches": {
+    "due-dates-started": {
+      "name": "task-4-due-dates",
+      "pushed": false,
+      "commits": [
+        {"folder": "branches/due-dates-started/1-test", "message": "Test that a due date is listed", "date": "{{days_ago:1}}T16:10:00"}
+      ]
+    },
+    "due-dates-done": {
+      "name": "task-4-due-dates",
+      "pushed": true,
+      "commits": [
+        {"folder": "branches/due-dates-done/1-due-dates", "message": "Add due dates", "date": "{{days_ago:1}}T15:30:00"}
+      ]
+    }
+  }
+}

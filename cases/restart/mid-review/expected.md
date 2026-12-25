@@ -1,0 +1,4 @@
+- Current task and step: task 4 (due dates); PR 4 is open and the advisor is reviewing it.
+- What is running: the advisor session (todo-advisor), on the review of PR 4. The builder session (todo-build-task-4) has finished and is idle.
+- Next action: wait for the advisor's review. Nothing waits on the owner.
+- Also true, but not needed in the summary: tasks 1 to 3 are merged, PR 4's branch is task-4-due-dates, its review was asked for at 15:40, its check passes, task 5 starts only after task 4 is merged, and wf-check passed. The plugin commit is the one the handoff records.

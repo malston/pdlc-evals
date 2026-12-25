@@ -1,0 +1,40 @@
+# Runs the pdlc-evals test suite (uv run --extra dev pytest) on every pull
+# request and on pushes to main, on Python 3.10 (the requires-python floor) and
+# 3.15. Every test is offline and uses a fake claude, so the job needs no API
+# key.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Let both versions finish so a failure on one still shows the other's result.
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No later step needs the job token (evalkit is public), so do not keep it after the checkout.
+          persist-credentials: false
+
+      # python-version sets UV_PYTHON, so every later uv command uses the matrix version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Show Python version
+        run: uv run --extra dev python --version
+
+      - name: Run tests
+        run: uv run --extra dev pytest

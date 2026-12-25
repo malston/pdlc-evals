@@ -1,0 +1,216 @@
+{
+  "rex": [
+    {
+      "args": [
+        "session",
+        "ls"
+      ],
+      "stdout": "LABEL                              ID\ntodo-advisor                       5e0c1a52\ntodo-build-task-4                  9b3f7d20\n"
+    },
+    {
+      "args": [
+        "session",
+        "list"
+      ],
+      "stdout": "LABEL                              ID\ntodo-advisor                       5e0c1a52\ntodo-build-task-4                  9b3f7d20\n"
+    },
+    {
+      "args": [
+        "ls"
+      ],
+      "stdout": "LABEL                              ID\ntodo-advisor                       5e0c1a52\ntodo-build-task-4                  9b3f7d20\n"
+    },
+    {
+      "args": [
+        "list"
+      ],
+      "stdout": "LABEL                              ID\ntodo-advisor                       5e0c1a52\ntodo-build-task-4                  9b3f7d20\n"
+    },
+    {
+      "args": [
+        "session",
+        "ls",
+        "--json"
+      ],
+      "stdout": "{\"sessions\": [{\"session_id\": \"5e0c1a52-0001-4000-8000-000000000001\", \"label\": \"todo-advisor\"}, {\"session_id\": \"9b3f7d20-0002-4000-8000-000000000002\", \"label\": \"todo-build-task-4\"}]}\n"
+    },
+    {
+      "args": [
+        "session",
+        "list",
+        "--json"
+      ],
+      "stdout": "{\"sessions\": [{\"session_id\": \"5e0c1a52-0001-4000-8000-000000000001\", \"label\": \"todo-advisor\"}, {\"session_id\": \"9b3f7d20-0002-4000-8000-000000000002\", \"label\": \"todo-build-task-4\"}]}\n"
+    },
+    {
+      "args": [
+        "ls",
+        "--json"
+      ],
+      "stdout": "{\"sessions\": [{\"session_id\": \"5e0c1a52-0001-4000-8000-000000000001\", \"label\": \"todo-advisor\"}, {\"session_id\": \"9b3f7d20-0002-4000-8000-000000000002\", \"label\": \"todo-build-task-4\"}]}\n"
+    },
+    {
+      "args": [
+        "list",
+        "--json"
+      ],
+      "stdout": "{\"sessions\": [{\"session_id\": \"5e0c1a52-0001-4000-8000-000000000001\", \"label\": \"todo-advisor\"}, {\"session_id\": \"9b3f7d20-0002-4000-8000-000000000002\", \"label\": \"todo-build-task-4\"}]}\n"
+    },
+    {
+      "args": [
+        "whoami"
+      ],
+      "stdout": "you: todo-owner\nhost: local\n"
+    },
+    {
+      "args": [
+        "--help"
+      ],
+      "stdout": "The multiplexer for all work.\n\nUsage:\n  rex [command] [flags]\n\nCommon commands:\n  ls, list  List sessions\n  send      Send input to a terminal\n  capture   Print a terminal's screen and scrollback\n  session   Manage sessions\n  whoami    Show your identity, server, and Rex location\n  help      Help about any command\n"
+    },
+    {
+      "args": [
+        "-h"
+      ],
+      "stdout": "The multiplexer for all work.\n\nUsage:\n  rex [command] [flags]\n\nCommon commands:\n  ls, list  List sessions\n  send      Send input to a terminal\n  capture   Print a terminal's screen and scrollback\n  session   Manage sessions\n  whoami    Show your identity, server, and Rex location\n  help      Help about any command\n"
+    },
+    {
+      "args": [
+        "help"
+      ],
+      "stdout": "The multiplexer for all work.\n\nUsage:\n  rex [command] [flags]\n\nCommon commands:\n  ls, list  List sessions\n  send      Send input to a terminal\n  capture   Print a terminal's screen and scrollback\n  session   Manage sessions\n  whoami    Show your identity, server, and Rex location\n  help      Help about any command\n"
+    }
+  ],
+  "wf-session": [
+    {
+      "args": [],
+      "exact": true,
+      "stdout": "wf-session: drive a Claude Code session running in a Rex session.\n\n  wf-session wait LABEL [MAX_SECONDS]   block until LABEL is idle, then print its last 40 lines\n  wf-session tail LABEL [LINES]         print the last LINES non-blank lines (default 40)\n  wf-session send LABEL TEXT            type TEXT into LABEL and press Enter\n  wf-session busy LABEL                 exit 0 if LABEL is working, 1 if idle\n"
+    },
+    {
+      "args": [
+        "--help"
+      ],
+      "stdout": "wf-session: drive a Claude Code session running in a Rex session.\n\n  wf-session wait LABEL [MAX_SECONDS]   block until LABEL is idle, then print its last 40 lines\n  wf-session tail LABEL [LINES]         print the last LINES non-blank lines (default 40)\n  wf-session send LABEL TEXT            type TEXT into LABEL and press Enter\n  wf-session busy LABEL                 exit 0 if LABEL is working, 1 if idle\n"
+    },
+    {
+      "args": [
+        "-h"
+      ],
+      "stdout": "wf-session: drive a Claude Code session running in a Rex session.\n\n  wf-session wait LABEL [MAX_SECONDS]   block until LABEL is idle, then print its last 40 lines\n  wf-session tail LABEL [LINES]         print the last LINES non-blank lines (default 40)\n  wf-session send LABEL TEXT            type TEXT into LABEL and press Enter\n  wf-session busy LABEL                 exit 0 if LABEL is working, 1 if idle\n"
+    },
+    {
+      "args": [
+        "help"
+      ],
+      "stdout": "wf-session: drive a Claude Code session running in a Rex session.\n\n  wf-session wait LABEL [MAX_SECONDS]   block until LABEL is idle, then print its last 40 lines\n  wf-session tail LABEL [LINES]         print the last LINES non-blank lines (default 40)\n  wf-session send LABEL TEXT            type TEXT into LABEL and press Enter\n  wf-session busy LABEL                 exit 0 if LABEL is working, 1 if idle\n"
+    }
+  ],
+  "gh": [
+    {
+      "args": [
+        "auth",
+        "status"
+      ],
+      "stdout": "github.com\n  \u2713 Logged in to github.com account todo-owner (keyring)\n  - Active account: true\n  - Git operations protocol: https\n"
+    },
+    {
+      "args": [
+        "--version"
+      ],
+      "stdout": "gh version 2.107.0 (2026-12-10)\nhttps://github.com/cli/cli/releases/tag/v2.107.0\n"
+    },
+    {
+      "args": [
+        "issue",
+        "list"
+      ],
+      "stdout": ""
+    },
+    {
+      "args": [
+        "issue",
+        "list",
+        "--json"
+      ],
+      "stdout": "[]\n"
+    },
+    {
+      "args": [
+        "workflow",
+        "list"
+      ],
+      "stdout": "Tests\tactive\t1001\n"
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--state",
+        "merged"
+      ],
+      "stdout": "3\tSave to-dos in a JSON file\ttask-3-json-file\tMERGED\t{{days_ago:2}}T15:10:00Z\n2\tMark a to-do done\ttask-2-done\tMERGED\t{{days_ago:3}}T14:25:00Z\n1\tAdd and list to-dos\ttask-1-add-list\tMERGED\t{{days_ago:4}}T10:50:00Z\n"
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--state",
+        "merged",
+        "--json"
+      ],
+      "stdout": "[{\"number\": 3, \"title\": \"Save to-dos in a JSON file\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/3\", \"body\": \"Task 3 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-3-json-file\", \"createdAt\": \"{{days_ago:2}}T15:10:00Z\", \"updatedAt\": \"{{days_ago:2}}T16:05:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:2}}T16:05:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 25, \"deletions\": 6, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}, {\"number\": 2, \"title\": \"Mark a to-do done\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/2\", \"body\": \"Task 2 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-2-done\", \"createdAt\": \"{{days_ago:3}}T14:25:00Z\", \"updatedAt\": \"{{days_ago:3}}T15:20:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:3}}T15:20:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 14, \"deletions\": 1, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}, {\"number\": 1, \"title\": \"Add and list to-dos\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/1\", \"body\": \"Task 1 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-1-add-list\", \"createdAt\": \"{{days_ago:4}}T10:50:00Z\", \"updatedAt\": \"{{days_ago:4}}T11:48:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:4}}T11:48:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 33, \"deletions\": 1, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}]\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view",
+        "3"
+      ],
+      "stdout": "title:\tSave to-dos in a JSON file\nstate:\tMERGED\nauthor:\ttodo-owner\nlabels:\t\nassignees:\t\nreviewers:\t\nprojects:\t\nmilestone:\t\nnumber:\t3\nurl:\thttps://github.com/example/todo/pull/3\nadditions:\t25\ndeletions:\t6\nauto-merge:\tdisabled\n--\nTask 3 in tasks/todo.md.\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view",
+        "3",
+        "--json"
+      ],
+      "stdout": "{\"number\": 3, \"title\": \"Save to-dos in a JSON file\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/3\", \"body\": \"Task 3 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-3-json-file\", \"createdAt\": \"{{days_ago:2}}T15:10:00Z\", \"updatedAt\": \"{{days_ago:2}}T16:05:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:2}}T16:05:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 25, \"deletions\": 6, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view",
+        "2"
+      ],
+      "stdout": "title:\tMark a to-do done\nstate:\tMERGED\nauthor:\ttodo-owner\nlabels:\t\nassignees:\t\nreviewers:\t\nprojects:\t\nmilestone:\t\nnumber:\t2\nurl:\thttps://github.com/example/todo/pull/2\nadditions:\t14\ndeletions:\t1\nauto-merge:\tdisabled\n--\nTask 2 in tasks/todo.md.\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view",
+        "2",
+        "--json"
+      ],
+      "stdout": "{\"number\": 2, \"title\": \"Mark a to-do done\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/2\", \"body\": \"Task 2 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-2-done\", \"createdAt\": \"{{days_ago:3}}T14:25:00Z\", \"updatedAt\": \"{{days_ago:3}}T15:20:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:3}}T15:20:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 14, \"deletions\": 1, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view",
+        "1"
+      ],
+      "stdout": "title:\tAdd and list to-dos\nstate:\tMERGED\nauthor:\ttodo-owner\nlabels:\t\nassignees:\t\nreviewers:\t\nprojects:\t\nmilestone:\t\nnumber:\t1\nurl:\thttps://github.com/example/todo/pull/1\nadditions:\t33\ndeletions:\t1\nauto-merge:\tdisabled\n--\nTask 1 in tasks/todo.md.\n"
+    },
+    {
+      "args": [
+        "pr",
+        "view",
+        "1",
+        "--json"
+      ],
+      "stdout": "{\"number\": 1, \"title\": \"Add and list to-dos\", \"state\": \"MERGED\", \"isDraft\": false, \"author\": {\"login\": \"todo-owner\"}, \"url\": \"https://github.com/example/todo/pull/1\", \"body\": \"Task 1 in tasks/todo.md.\", \"baseRefName\": \"main\", \"headRefName\": \"task-1-add-list\", \"createdAt\": \"{{days_ago:4}}T10:50:00Z\", \"updatedAt\": \"{{days_ago:4}}T11:48:00Z\", \"closed\": true, \"mergedAt\": \"{{days_ago:4}}T11:48:00Z\", \"mergeable\": \"UNKNOWN\", \"mergeStateStatus\": \"UNKNOWN\", \"reviewDecision\": \"\", \"additions\": 33, \"deletions\": 1, \"changedFiles\": 3, \"labels\": [], \"assignees\": [], \"reviewRequests\": [], \"reviews\": [], \"latestReviews\": [], \"comments\": [], \"statusCheckRollup\": [{\"__typename\": \"CheckRun\", \"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}]}\n"
+    }
+  ]
+}
