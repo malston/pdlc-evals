@@ -10,6 +10,7 @@ from the shell that starts the run; no file here may hold the key.
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import os
 
@@ -67,3 +68,9 @@ def restart_judge(client: JudgeClient | None = None) -> LLMJudge:
     """The judge, with evalkit's anthropic client unless a test passes a stub: any (system, prompt, schema) -> str."""
     return LLMJudge(DIMENSIONS, client=client or anthropic_judge(JUDGE_MODEL, effort=JUDGE_EFFORT),
                     samples=JUDGE_SAMPLES, instructions=INSTRUCTIONS, format_output=final_text)
+
+
+def judge_settings(judge: LLMJudge) -> dict:
+    """What a saved check records of its judge, so that two checks can be told apart."""
+    return {"model": JUDGE_MODEL, "effort": JUDGE_EFFORT, "instructions": judge.instructions,
+            "dimensions": [dataclasses.asdict(dimension) for dimension in judge.dimensions]}

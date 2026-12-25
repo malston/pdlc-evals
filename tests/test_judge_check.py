@@ -115,6 +115,17 @@ def test_the_free_mode_prints_what_the_judge_would_get_and_calls_nothing(
     assert sorted(judge.calls) == sorted((system, prompt) for _, _, system, prompt in printed)
 
 
+def test_each_sample_of_a_summary_is_a_call_of_its_own(repo, check, monkeypatch):
+    monkeypatch.setattr("pdlc_evals.judge.JUDGE_SAMPLES", 2)
+    args = "--summaries", summaries_file(repo, made_up("a", "Text a."), made_up("b", "Text b."), made_up("c", "Text c."))
+    judge = Judge()
+    assert check(*args, judge=judge)[1].endswith("\nsummaries: 3\njudge calls a paid check (--paid) would make: 6\n")
+    assert judge.calls == []
+    assert check(*args, "--paid", judge=judge)[1].startswith("summaries: 3\njudge calls: 6\n")
+    texts = [prompt.partition("<response>\n")[2].partition("\n</response>")[0] for _, prompt in judge.calls]
+    assert sorted(texts) == ["Text a.", "Text a.", "Text b.", "Text b.", "Text c.", "Text c."]
+
+
 def test_the_free_mode_needs_no_key_and_no_sdk(repo):
     done = subprocess.run([sys.executable, "-m", "pdlc_evals.judge_check", "--summaries",
                            summaries_file(repo, made_up("a"))], capture_output=True, text=True, env={})
@@ -177,6 +188,17 @@ def test_a_run_whose_grading_does_not_fit_is_refused(run_folder, check, name, ch
     assert refusal(check, run_folder) == message.format(path=run_folder / name)
 
 
+@pytest.mark.parametrize("name, where", [
+    ("results.jsonl", "{path}: line 2 is not JSON"),
+    ("grading.jsonl", "{path}: line 2 is not a row of grading.jsonl"),
+    ("run.json", "{path} is not JSON"),
+])
+def test_a_file_of_a_run_that_was_cut_short_is_named(run_folder, check, name, where):
+    path = run_folder / name
+    path.write_text(path.read_text(encoding="utf-8").rstrip()[:-20], encoding="utf-8")
+    assert refusal(check, run_folder).startswith(where.format(path=path))
+
+
 def test_a_run_without_grading_or_of_an_unknown_state_is_refused(repo, run_folder, check):
     assert refusal(check, repo) == f"{repo} is not a saved evalkit run (missing run.json)"
     shutil.rmtree(repo / "cases" / "restart" / "mid-review")
@@ -200,6 +222,20 @@ def test_a_run_without_grading_or_of_an_unknown_state_is_refused(repo, run_folde
 def test_a_made_up_summary_that_is_not_valid_is_refused(repo, check, change, message):
     path = summaries_file(repo, made_up("b"), {**made_up("a"), **change})
     assert refusal(check, "--summaries", path) == message.format(path=path)
+
+
+def test_a_made_up_summary_must_say_whether_it_has_a_planted_mistake(repo, check):
+    entry = made_up("a")
+    del entry["mistake"]
+    path = summaries_file(repo, entry)
+    assert refusal(check, "--summaries", path) == f"{path}: entry 1: mistake is missing or of the wrong type"
+
+
+@pytest.mark.parametrize("content", [b'[{"id": "a",', b'["\xff"]'])
+def test_a_summaries_file_that_is_not_json_is_named(repo, check, content):
+    path = repo / "summaries.json"
+    path.write_bytes(content)
+    assert refusal(check, "--summaries", path).startswith(f"{path} is not JSON: ")
 
 
 def test_a_file_that_is_no_list_of_summaries_is_refused(repo, run_folder, check):
@@ -240,15 +276,42 @@ def test_a_judge_that_agrees_with_every_grade(repo, check):
     assert (code, err) == (0, "")
     assert out == f"""summaries: 2
 judge calls: 2
-saved: {saved}
 
 agreement with the grades:
   correctness: 2 of 2
   completeness: 2 of 2
   grounded: 2 of 2
+
+saved: {saved}
 """
     first, _ = RunResult.load(saved)
     assert first.example.metadata == {"grades": PASSES, "mistake": None} and first.output["evidence"] == EVIDENCE
+
+
+def test_a_saved_check_says_which_judge_it_ran(repo, check, monkeypatch):
+    monkeypatch.setattr("pdlc_evals.judge.JUDGE_MODEL", "another-model")
+    monkeypatch.setattr("pdlc_evals.judge.JUDGE_EFFORT", "low")
+    monkeypatch.setattr("pdlc_evals.judge.INSTRUCTIONS", "Other instructions.")
+    judge = Judge()
+    check("--summaries", summaries_file(repo, made_up("a")), "--paid", judge=judge)
+    [saved] = (repo / "runs" / "judge-check").iterdir()
+    settings = json.loads((saved / "run.json").read_text(encoding="utf-8"))["config"]["judge"]
+    assert (settings["model"], settings["effort"], settings["instructions"]) == ("another-model", "low", "Other instructions.")
+    assert [dimension["name"] for dimension in settings["dimensions"]] == list(PASSES)
+    # Every text of a dimension is there as the judge got it.
+    [(_, prompt)] = judge.calls
+    for dimension in settings["dimensions"]:
+        anchors = "\n".join(f"- {point}: {text}" for point, text in dimension["anchors"].items())
+        assert f"## {dimension['name']}\n{dimension['description']}\n{anchors}" in prompt
+
+
+def test_a_check_that_cannot_be_saved_still_shows_its_comparison(repo, check):
+    (repo / "runs").write_text("a file where the folder should go")
+    code, out, err = check("--summaries", summaries_file(repo, made_up("a")), "--paid", judge=Judge())
+    assert code == 1 and out.endswith("\nagreement with the grades:\n  correctness: 1 of 1\n  completeness: 1 of 1\n"
+                                      "  grounded: 1 of 1\n")
+    [line] = err.splitlines()
+    assert line.startswith("judge_check: error: the scores above could not be saved: ") and str(repo / "runs") in line
 
 
 def test_agreements_disagreements_and_errors_are_counted_apart(repo, run_folder, check):
@@ -272,10 +335,11 @@ disagreements: 3
 """
     code, out, err = check(*args, judge=judge)
     assert (code, err) == (1, "")
-    assert out.endswith(disagreements + """
+    assert disagreements + """
 errors, counted neither as agreement nor as disagreement: 1
   mid-review-2: judge failed: RuntimeError: busy
-""")
+
+saved: """ in out
     # Without the failed call the same disagreements give exit code 0.
     judge.answers["Trial 2."] = {}
     code, out, _ = check(*args, judge=judge)
