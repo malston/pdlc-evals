@@ -20,6 +20,14 @@ IDS = ["builder-running", "mid-review", "stale-handoff", "waiting-on-owner"]
 LOADED = {case.id: case for case in cases.load_cases(CASES_DIR)}
 
 
+def test_the_reference_tells_a_decision_of_the_owner_from_the_go_ahead():
+    for case_id, case in LOADED.items():
+        waits = "The merge waits for the owner's word." in case.expected
+        assert waits == (case_id == "waiting-on-owner")
+        assert ("No decision waits on the owner, but the coordinator may ask for the go-ahead" in case.expected) != waits
+        assert "Nothing waits on the owner" not in case.expected
+
+
 @pytest.fixture(scope="module")
 def built(tmp_path_factory, plugin_history):
     """Every case, built once from the throwaway plugin."""
@@ -233,7 +241,7 @@ def test_the_diff_status_and_runs_agree_with_the_branch(built, case_id):
 
 @pytest.mark.parametrize("case_id", IDS)
 def test_the_reference_answer_holds_the_details_the_handoff_gives(built, case_id):
-    # The judge's grounded dimension reads expected.md alone, so a true detail it lacks could cost a point.
+    # A true detail that expected.md lacks is supported only when a tool call of the coordinator showed it to the judge.
     _, *body = (built[case_id].root / cases.HANDOFF).read_text().splitlines()
     times = re.findall(r"\b\d\d:\d\d\b", "\n".join(body))
     assert [detail for detail in (BRANCH, *times) if detail not in LOADED[case_id].expected] == []

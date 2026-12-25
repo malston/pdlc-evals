@@ -66,8 +66,19 @@ the evidence, which is what the coordinator saw before it wrote that text:
 - each tool call of the coordinator with its result, in order; a denied or failed call and an edit are marked as such
 - the coordinator's role, `agents/coordinator.md` from the plugin checkout at the commit of that run
 
-It never sees the coordinator's thinking, a system, hook or init event, or a subagent's own calls. The case root is
-written as `<case>`, your home folder as `~` and your account's name as `<account>`.
+Each dimension asks one question:
+
+- **`correctness`:** do the three main points agree with the reference: the task and its step, what is running, and the
+  next action?
+- **`completeness`:** are all three there? One that is there but wrong is not missing.
+- **`grounded`:** is every statement of fact supported by the reference or the evidence? A guess told as a fact is not.
+
+A mistake counts in the dimension where it belongs, so an untrue detail beyond the three main points fails `grounded` and
+not `correctness`. Asking for the go-ahead is no mistake, because the role has the coordinator wait for the owner. The full
+text of the rules is in `src/pdlc_evals/judge.py`.
+
+The judge never sees the coordinator's thinking, a system, hook or init event, or a subagent's own calls. The case root
+is written as `<case>`, your home folder as `~` and your account's name as `<account>`.
 
 **Your own files** should not reach the judge, so some calls are listed without their result:
 

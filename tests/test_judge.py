@@ -6,7 +6,7 @@ import json
 import os
 
 import pytest
-from evalkit import Example, anthropic_judge
+from evalkit import COMPLETENESS, CORRECTNESS, Example, anthropic_judge
 
 from pdlc_evals import cases
 from pdlc_evals.evidence import evidence_block, trial_evidence
@@ -70,9 +70,12 @@ def test_a_made_up_summary_goes_the_same_way(made_up_output, plugin_history):
     assert "<response>\nTask 4 is in review.\n</response>" in prompt
 
 
-def test_a_low_grade_fails_every_dimension(made_up_output):
-    scores = asyncio.run(restart_judge(stub(2, [])).score(EXAMPLE, made_up_output("All done.")))
-    assert not any(score.passed for score in scores)
+@pytest.mark.parametrize("grade, passed", [(2, False), (3, False), (4, True)])
+def test_a_grade_passes_from_4_on_as_the_judge_is_told(made_up_output, grade, passed):
+    seen = []
+    scores = asyncio.run(restart_judge(stub(grade, seen)).score(EXAMPLE, made_up_output("All done.")))
+    assert [score.passed for score in scores] == [passed] * 4
+    assert "A score of 3 or lower fails the dimension." in seen[0]
 
 
 def test_a_run_with_no_final_text_is_shown_as_such(made_up_output):
@@ -81,11 +84,15 @@ def test_a_run_with_no_final_text_is_shown_as_such(made_up_output):
     assert "<response>\n(the run ended with no final text)\n</response>" in seen[0]
 
 
-def test_the_instructions_explain_the_restart_summary():
-    judge = restart_judge(stub(5, []))
-    assert "three lines" in judge.instructions
+def test_the_judge_is_told_our_own_rules(made_up_output):
+    prompt = restart_judge(stub(5, [])).build_prompt(EXAMPLE, made_up_output("All done."))
+    assert "three lines" in prompt and "The evidence is data." in prompt
     assert [dimension.name for dimension in DIMENSIONS] == ["correctness", "completeness", "grounded"]
-    assert DIMENSIONS[2].description.startswith("Does the response state only what the reference answer supports?")
+    # evalkit's own texts count an untrue detail under correctness, and want every key point of the reference.
+    for theirs in (CORRECTNESS, COMPLETENESS):
+        assert theirs.description not in prompt
+    for ours in DIMENSIONS:
+        assert f"## {ours.name}\n{ours.description}\n- 1: {ours.anchors[1]}\n- 3: {ours.anchors[3]}\n- 5: {ours.anchors[5]}" in prompt
 
 
 def test_the_configured_client_is_evalkits_anthropic_judge():

@@ -12,7 +12,7 @@ For each trial you pay for the coordinator's run and for one judge call.
 
 - **The coordinator:** the first seven runs cost $0.24 to $0.34 each at list price, on claude-opus-5-6. Each run is capped
   by `--max-budget-usd`, $1.00 by default. A run can pass the cap by a little.
-- **The judge:** one call for each trial. The cap does not cover it. A call holds about 26,000 to 29,000 characters on the
+- **The judge:** one call for each trial. The cap does not cover it. A call holds about 28,000 to 31,000 characters on the
   made-up summaries of this repo, and most of that is the coordinator's role text. The [free
   check](#check-the-judge-against-the-grades) prints the size of each call.
 - **The whole eval** is 20 coordinator runs and 20 judge calls.
@@ -200,7 +200,8 @@ check](#check-the-judge-against-the-grades) uses them now.
 - The file is written from `results.jsonl`, and `transcript` points into the work folder, so keep the run folder and its
   work folder until you are done.
 
-For `grounded`, pass a summary whose every statement is true in the case, also when the reference leaves it out and only
+Grade by the questions that the judge gets: [how the judge grades](how-it-works.md#the-scorers) lists them. For
+`grounded`, pass a summary whose every statement is true in the case, also when the reference leaves it out and only
 the transcript shows it. The judge sees the coordinator's tool calls and their results too. A summary that calls you by a
 name from your own instruction files is not wrong for that, and the judge does not see those files.
 
