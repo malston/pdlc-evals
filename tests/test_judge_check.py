@@ -93,20 +93,26 @@ def check(repo, capsys):
 
 def test_the_free_mode_prints_what_the_judge_would_get_and_calls_nothing(
         repo, run_folder, judge_setup, check):  # noqa: F811
-    args = run_folder, "--summaries", summaries_file(repo, made_up("mid-review-a"))
+    texts = {"mid-review-1": "Trial 1.", "mid-review-2": "The second trial.", "mid-review-a": "A made-up summary."}
+    change_rows(run_folder / "results.jsonl",
+                lambda rows: [row["output"].update(result_text=texts[f"mid-review-{row['trial']}"]) for row in rows])
+    args = run_folder, "--summaries", summaries_file(repo, made_up("mid-review-a", texts["mid-review-a"]))
     judge = Judge()
     # judge_setup sets a key, and its anthropic module fails the test on import.
     code, out, err = check(*args, judge=judge)
     assert (code, err, judge.calls) == (0, "", [])
     assert not (repo / "runs" / "judge-check").exists()
     assert out.endswith("\nsummaries: 3\njudge calls a paid check (--paid) would make: 3\n")
+    printed = re.findall(r"^===== (\S+): (\d+) characters =====\n--- system prompt ---\n(.*?)\n--- prompt ---\n(.*?)\n\n"
+                         r"(?====== |summaries: )", out, re.M | re.S)
+    assert [name for name, *_ in printed] == list(texts)
+    for name, size, system, prompt in printed:
+        assert int(size) == len(system) + len(prompt)
+        assert f"<response>\n{texts[name]}\n</response>" in prompt
 
-    # The same check, paid: the judge gets exactly what the free mode printed.
+    # The same check, paid: the judge gets each printed prompt once. evalkit runs several at once, so in any order.
     check(*args, "--paid", judge=judge)
-    assert len(judge.calls) == 3
-    for name, (system, prompt) in zip(["mid-review-1", "mid-review-2", "mid-review-a"], judge.calls):
-        assert f"===== {name}: {len(system) + len(prompt)} characters =====\n" \
-               f"--- system prompt ---\n{system}\n--- prompt ---\n{prompt}\n" in out
+    assert sorted(judge.calls) == sorted((system, prompt) for _, _, system, prompt in printed)
 
 
 def test_the_free_mode_needs_no_key_and_no_sdk(repo):
