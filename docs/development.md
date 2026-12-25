@@ -15,8 +15,10 @@ src/pdlc_evals/
   judge.py      the LLM judge and its settings
   restart.py    the eval: cases, launcher, scorers and judge together
   grading.py    writes the file for grading summaries by hand
+  judge_check.py  compares the judge with summaries that have grades
 tests/          offline tests; fake_claude.py stands in for the paid model
-cases/          the made-up project (project/) and the states of it (restart/<case id>/)
+cases/          the made-up project (project/) and the states of it (restart/<case id>/);
+                judge/summaries.json holds made-up summaries with grades, for judge_check.py
 evals/          the eval spec, for evalkit run
 work/           case roots and transcripts, git-ignored
 runs/           saved evalkit runs, git-ignored
