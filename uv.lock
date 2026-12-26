@@ -72,7 +72,7 @@ wheels = [
 [[package]]
 name = "evalkit"
 version = "0.1.0"
-source = { git = "https://github.com/malston/evalkit?rev=24e2d0d9878efb52b98f2acf8ac25ace663314f9#24e2d0d9878efb52b98f2acf8ac25ace663314f9" }
+source = { git = "https://github.com/malston/evalkit?rev=71eb6287b1dda32c979ca030a3092d72a48f8142#71eb6287b1dda32c979ca030a3092d72a48f8142" }
 
 [package.optional-dependencies]
 anthropic = [
@@ -485,8 +485,8 @@ live = [
 
 [package.metadata]
 requires-dist = [
-    { name = "evalkit", git = "https://github.com/malston/evalkit?rev=24e2d0d9878efb52b98f2acf8ac25ace663314f9" },
-    { name = "evalkit", extras = ["anthropic"], marker = "extra == 'live'", git = "https://github.com/malston/evalkit?rev=24e2d0d9878efb52b98f2acf8ac25ace663314f9" },
+    { name = "evalkit", git = "https://github.com/malston/evalkit?rev=71eb6287b1dda32c979ca030a3092d72a48f8142" },
+    { name = "evalkit", extras = ["anthropic"], marker = "extra == 'live'", git = "https://github.com/malston/evalkit?rev=71eb6287b1dda32c979ca030a3092d72a48f8142" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.15.21" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2" },

@@ -157,6 +157,8 @@ code 2, and no case starts:
   run a new folder.
 - **The [pre-flight](safety.md#the-pre-flight)**, on a throwaway case root in the work folder: the command or kit, the
   shell, the settings `env` blocks, the protected folders and the plugin checkout.
+- **The baseline and the output folder:** evalkit loads the run that it will compare with, and checks that it can save
+  this one. A wrong `--baseline`, or an `--out` that can't be written to, stops the run here too.
 
 ## Where the files are
 

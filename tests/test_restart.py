@@ -271,6 +271,19 @@ def test_a_broken_shared_setup_fails_once_before_any_case(tmp_path, evalkit_run,
     assert not (tmp_path / "runs").exists()
 
 
+def test_a_baseline_that_is_not_there_stops_the_run_before_any_case(tmp_path, evalkit_run, capsys):
+    assert evalkit_run("restart-summary", "--trials", "1", "--baseline", str(tmp_path / "no-run-here")) == 2
+    assert capsys.readouterr().err.startswith("evalkit: error: Eval 'coordinator-restart': ")
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+def test_an_output_folder_that_cannot_be_written_to_stops_the_run_before_any_case(tmp_path, evalkit_run, capsys):
+    (tmp_path / "runs").write_text("a file")
+    assert evalkit_run("restart-summary", "--trials", "1") == 2
+    assert "can't save runs in" in capsys.readouterr().err
+    assert list((tmp_path / "work").iterdir()) == []
+
+
 # ---- trials -------------------------------------------------------------------
 
 

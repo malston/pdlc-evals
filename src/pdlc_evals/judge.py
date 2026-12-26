@@ -21,7 +21,7 @@ from evalkit import Dimension, Example, JudgeClient, LLMJudge, anthropic_judge
 
 from .evidence import evidence_block, scrubber, trial_evidence
 
-# evalkit's defaults at 24e2d0d, named here so a change is one edit.
+# evalkit's defaults at 71eb628, named here so a change is one edit.
 JUDGE_MODEL = "claude-opus-5-5"
 JUDGE_EFFORT = "medium"
 JUDGE_SAMPLES = 1
