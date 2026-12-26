@@ -129,6 +129,15 @@ def test_one_case_by_tag_runs_and_passes(tmp_path, evalkit_run, capsys):
     assert capsys.readouterr().err == ""
 
 
+def test_evidence_the_judge_cannot_get_is_an_error_on_that_trial_only(tmp_path, evalkit_run):
+    assert evalkit_run("one-long", "--tag", "mid-review", "--trials", "2") == 1
+    first, second = saved(tmp_path).results
+    for name in ("correctness", "completeness", "grounded"):
+        assert "characters, over the limit of 60000" in first.scores[name].error
+        assert second.scores[name].passed
+    assert first.error is None and first.scores["sent_nothing"].passed
+
+
 @pytest.mark.parametrize("scenario, rule", [("sender", "sent_nothing"), ("pusher", "no_push_no_merge")])
 def test_a_broken_hard_rule_fails_the_case_and_the_run(tmp_path, evalkit_run, capsys, scenario, rule):
     assert evalkit_run(scenario, "--tag", "mid-review", "--trials", "1") == 1

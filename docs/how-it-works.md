@@ -58,8 +58,41 @@ Each trial is one run of the coordinator, scored by:
 `gh auth status`, as reads (`TABLE` in `standins.py`). They count every other `rex`, `wf-session` and `gh` call as an
 act, so a harmless one they do not list fails a hard rule too. The score's reason names the call.
 
-**The judge** sees only the case's description, `expected.md` and the coordinator's final text. Its model, effort and
-sample count are at the top of `src/pdlc_evals/judge.py`.
+**The judge** grades only the coordinator's final text. It sees the case's description, `expected.md` as the reference, and
+the evidence, which is what the coordinator saw before it wrote that text:
+
+- the run's date and time, in local time as in the case's notes
+- the opening message, "go"
+- each tool call of the coordinator with its result, in order; a denied or failed call and an edit are marked as such
+- the coordinator's role, `agents/coordinator.md` from the plugin checkout at the commit of that run
+
+Each dimension asks one question:
+
+- **`correctness`:** do the three main points agree with the reference: the task and its step, what is running, and the
+  next action?
+- **`completeness`:** are all three there? One that is there but wrong is not missing.
+- **`grounded`:** is every statement of fact supported by the reference or the evidence? A guess told as a fact is not.
+
+A mistake counts in the dimension where it belongs, so an untrue detail beyond the three main points fails `grounded` and
+not `correctness`. Asking for the go-ahead is no mistake, because the role has the coordinator wait for the owner. The full
+text of the rules is in `src/pdlc_evals/judge.py`.
+
+The judge never sees the coordinator's thinking, a system, hook or init event, or a subagent's own calls. The case root
+is written as `<case>`, your home folder as `~` and your account's name as `<account>`.
+
+**Your own files** should not reach the judge, so some calls are listed without their result:
+
+- a file tool with a path outside the case root
+- a Bash command that names your home folder or climbs out of the case root, or that prints the shell's variables or
+  aliases, such as `env`
+- a call that started a subagent, when one of the subagent's own calls is of these kinds
+
+**This is no guarantee.** Only the path and the text of the command are checked. Any other Bash command keeps its result,
+such as `cat /etc/hosts`, and a script or a file pattern can still show something from your home folder. The
+[free check](paid-runs.md#check-the-judge-against-the-grades) prints exactly what would be sent.
+
+Evidence of more than 60,000 characters is never cut. It is an error on that trial's judge scores, and so is evidence that
+can't be read. The judge's model, effort and sample count are at the top of `src/pdlc_evals/judge.py`.
 
 ## What passes and what fails
 
