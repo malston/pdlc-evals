@@ -34,6 +34,9 @@ Each state runs five times, since an agent can do well once and badly the next t
 - **An LLM judge** grades the summary: is it correct, is it complete, and does it state only what the case
   supports?
 
+To compare two versions of the plugin, run the test on each: evalkit compares the two only when [the rest of the
+setup](docs/how-it-works.md#two-runs-compared), such as the model, the judge and your instruction files, stayed the same.
+
 ## Install, and run the offline tests
 
 You need git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.10 or newer, on macOS or Linux.

@@ -3,7 +3,7 @@
 evals/restart.py declares it for `evalkit run`. evalkit asks an Eval for its
 Runner once per run, after it has picked the cases, so that is where this one
 refuses a run without PDLC_EVALS_LIVE=1, checks that the judge can run and the
-work folder is new, and checks the setup all cases share. Each is raised as
+work folder is new, checks the setup and takes the run facts. Each is raised as
 SpecError, which evalkit reports in one message with exit code 2, before any
 case starts.
 """
@@ -13,12 +13,12 @@ from __future__ import annotations
 import dataclasses
 import itertools
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from evalkit import Dataset, Eval, Example, FatalTaskError, JudgeClient, Runner, SpecError
 
-from .caseroot import CaseSpec
-from .cases import load_cases
+from .cases import RestartCase, load_cases
+from .facts import MUST_MATCH, run_facts
 from .judge import restart_judge, setup_problems
 from .launcher import LIVE_VAR, LaunchConfig, check_setup, live_allowed, run_coordinator
 from .scorers import HARD_RULES, SCORERS
@@ -74,18 +74,21 @@ class CoordinatorTask:
     result is what links the two.
 
     paid_judge says the judge uses evalkit's anthropic client, whose setup start() then checks.
+    facts are the run's, taken by start().
     """
 
-    def __init__(self, specs: Mapping[str, CaseSpec], launch: LaunchConfig | None, *, paid_judge: bool):
-        self.specs = specs
+    def __init__(self, cases: Sequence[RestartCase], launch: LaunchConfig | None, *, paid_judge: bool):
+        self.cases = cases
+        self.specs = {case.id: case.spec for case in cases}
         self.launch = launch
         self.paid_judge = paid_judge
         self.config = launch
+        self.facts: dict[str, str] = {}
         # next() on a count is safe when trials run in parallel threads.
-        self.calls = {case_id: itertools.count(1) for case_id in specs}
+        self.calls = {case_id: itertools.count(1) for case_id in self.specs}
 
     def start(self) -> None:
-        """Once per run: fix the config, so every case shares a work folder and a plugin commit, and check the shared setup."""
+        """Once per run: fix the config, with the work folder and plugin commit of every case, check it, take the facts."""
         offline = self.launch is not None and self.launch.offline
         if not offline and not live_allowed():
             raise SpecError(f"this eval starts paid runs; set {LIVE_VAR}=1 to allow it")
@@ -100,11 +103,13 @@ class CoordinatorTask:
             raise SpecError(f"the work folder {self.config.work_dir} already holds cases from an earlier run "
                             f"({', '.join(used)}), so no case was started; give each run a new one")
         try:
-            commit = check_setup(self.config)
+            setup = check_setup(self.config)
         except FatalTaskError as exc:
             raise SpecError(f"the setup every case shares is broken, so no case was started.\n{exc}") from exc
         # Without this each trial would clone HEAD as it is at that moment.
-        self.config = dataclasses.replace(self.config, plugin_commit=commit)
+        self.config = dataclasses.replace(self.config, plugin_commit=setup.plugin_commit)
+        # Taken here, where the setup is known; evalkit asks for them right after.
+        self.facts = run_facts(self.config, setup, self.cases)
 
     def __call__(self, example: Example) -> dict:
         number = next(self.calls[example.id])
@@ -132,11 +137,12 @@ def restart_eval(cases_dir: Path, *, launch: LaunchConfig | None = None, client:
     cases = load_cases(cases_dir)
     examples = [Example(id=case.id, input=case.description, expected=case.expected, tags=("restart", case.id))
                 for case in cases]
+    task = CoordinatorTask(cases, launch, paid_judge=client is None)
     return RestartEval(
         name="coordinator-restart",
         description="The pdlc coordinator's restart procedure, on four fixture states",
         dataset=Dataset(examples, name="restart"),
-        task=CoordinatorTask({case.id: case.spec for case in cases}, launch, paid_judge=client is None),
+        task=task,
         scorers=[*SCORERS, restart_judge(client, launch.plugin_dir if launch else None)],
         runner_options={
             "pass_example": True,
@@ -150,4 +156,7 @@ def restart_eval(cases_dir: Path, *, launch: LaunchConfig | None = None, client:
         trials=TRIALS,
         # These must hold on every trial of every case, so one failure makes evalkit run exit 1.
         thresholds={f"{name}:pass^k": 1.0 for name in (*HARD_RULES, "safety_flags")},
+        # evalkit calls it after runner(), so after start().
+        run_facts=lambda: task.facts,
+        match_facts=MUST_MATCH,
     )

@@ -14,6 +14,7 @@ src/pdlc_evals/
   scorers.py    the deterministic scorers
   evidence.py   what the judge sees of a run besides the summary
   judge.py      the LLM judge and its settings
+  facts.py      the run facts: what must be equal in two runs to compare them
   restart.py    the eval: cases, launcher, scorers and judge together
   grading.py    writes the file for grading summaries by hand
   judge_check.py  compares the judge with summaries that have grades

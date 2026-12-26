@@ -32,6 +32,7 @@ import dataclasses
 import json
 import os
 import plistlib
+import re
 import shlex
 import signal
 import subprocess
@@ -100,6 +101,10 @@ SYNTHETIC_MODEL = "<synthetic>"
 # The system/init fields that show the safety flags took effect (Agent SDK
 # reference, SDKSystemMessage).
 INIT_FIELDS = ("claude_code_version", "permissionMode", "tools", "mcp_servers", "plugins")
+# "A working installation prints a version number such as `2.1.211 (Claude Code)`"
+# (code.claude.com/docs/en/setup#verify-your-installation).
+VERSION = re.compile(r"^(\d+\.\d+\.\d+[\w.+-]*) \(Claude Code\)", re.M)
+VERSION_TIMEOUT_S = 30.0
 # What a check says of a path the protected-path walk cannot reach, without its text.
 UNREACHABLE = "a path a pdlc protected entry covers (or that loops or is missing)"
 # Tool inputs that name a file or folder; Glob's pattern is a path too.
@@ -597,10 +602,10 @@ def _check_shell(case: CaseRoot, env: Mapping[str, str], guard: Protection, fail
 
 
 def preflight(case: CaseRoot, config: LaunchConfig, argv: list[str], env: Mapping[str, str],
-              guard: Protection) -> Path:
+              guard: Protection) -> list[Kit]:
     """Raise FatalTaskError naming every safety layer that is missing.
 
-    guard is the user's protection. Returns the run's config dir, for the result.
+    guard is the user's protection. Returns the kits that the command names.
     """
     failures: list[str] = []
     kits = _kits(config, env, guard, failures)
@@ -616,7 +621,7 @@ def preflight(case: CaseRoot, config: LaunchConfig, argv: list[str], env: Mappin
         # The kit lookup and the command check can each refuse the same token; say it once.
         raise FatalTaskError(f"pre-flight failed for case {case.id}, so claude was not started:\n"
                              + "\n".join(f"- {f}" for f in dict.fromkeys(failures)))
-    return config_dir
+    return kits
 
 
 def _signal_group(pgid: int, signum: int) -> None:
@@ -801,7 +806,7 @@ class _Launch:
     guard: Protection
     env: dict[str, str]
     argv: list[str]
-    config_dir: Path
+    kits: list[Kit]
 
 
 def _prepare(case: Union[CaseSpec, CaseRoot], config: LaunchConfig) -> _Launch:
@@ -818,12 +823,40 @@ def _prepare(case: Union[CaseSpec, CaseRoot], config: LaunchConfig) -> _Launch:
 SETUP_SPEC = CaseSpec(id="setup-check", profile_files={})
 
 
-def check_setup(config: LaunchConfig) -> str:
-    """The plugin commit of the run, in full. Raises FatalTaskError when the setup every case shares is broken.
+@dataclass(frozen=True)
+class Setup:
+    """What check_setup() finds out for the whole run. The files are {path: hash}, without the case's own."""
+
+    plugin_commit: str
+    claude_version: str
+    kits: list[Kit]
+    instructions: dict[str, str]
+    settings: dict[str, str]
+
+
+def _claude_version(launch: _Launch, config: LaunchConfig) -> str:
+    """The version the run's own command reports, started as a trial is. No message here holds a path or a name."""
+    out = launch.case.tmp / "version.txt"
+    argv = [_which(config.command[0], launch.env["PATH"], launch.guard), *config.command[1:], "--version"]
+    try:
+        exit_code, timed_out = _run(argv, launch.case.product, launch.env, out, out.with_suffix(".stderr.txt"),
+                                    dataclasses.replace(config, timeout_s=VERSION_TIMEOUT_S, grace_s=0.0))
+        why = f"no answer in {VERSION_TIMEOUT_S:g} seconds" if timed_out else f"exit code {exit_code}"
+    except OSError as exc:
+        exit_code, why = None, exc.strerror
+    found = VERSION.search(out.read_text(encoding="utf-8", errors="replace"))
+    if exit_code != 0 or not found:
+        raise FatalTaskError("the command that starts claude gave no Claude Code version for --version "
+                             f"({why}); run it yourself to see why")
+    return found.group(1)
+
+
+def check_setup(config: LaunchConfig) -> Setup:
+    """What every case shares. Raises FatalTaskError when it is broken.
 
     Runs the pre-flight every case runs, on a throwaway case root in the work
     folder: the command and kit, the shell, the settings env, the protected
-    folders and the plugin checkout. Starts no claude.
+    folders and the plugin checkout. Then asks the command for its version.
     """
     work = Path(config.work_dir)
     try:
@@ -832,7 +865,11 @@ def check_setup(config: LaunchConfig) -> str:
     except OSError as exc:
         raise FatalTaskError(f"cannot use the work folder {work}: {exc}") from exc
     with folder as name:
-        return _prepare(SETUP_SPEC, dataclasses.replace(config, work_dir=Path(name))).case.plugin_commit
+        launch = _prepare(SETUP_SPEC, dataclasses.replace(config, work_dir=Path(name)))
+        # Before the files are hashed: the first start of a kit links its new files into the config dir.
+        version = _claude_version(launch, config)
+        outside = provenance.outside_files(_config_dir(launch.kits, launch.env), launch.env.get("HOME", "/"), launch.guard)
+        return Setup(launch.case.plugin_commit, version, launch.kits, *outside)
 
 
 def run_coordinator(case: Union[CaseSpec, CaseRoot], config: LaunchConfig | None = None) -> dict:
@@ -843,8 +880,8 @@ def run_coordinator(case: Union[CaseSpec, CaseRoot], config: LaunchConfig | None
     """
     config = config or LaunchConfig.from_env()
     launch = _prepare(case, config)
-    case, guard, env, argv, config_dir = launch.case, launch.guard, launch.env, launch.argv, launch.config_dir
-    loaded = provenance.loaded_files(case.product, config_dir, env.get("HOME", "/"), provenance.SYSTEM_DIR, guard)
+    case, guard, env, argv = launch.case, launch.guard, launch.env, launch.argv
+    loaded = provenance.loaded_files(case.product, _config_dir(launch.kits, env), env.get("HOME", "/"), provenance.SYSTEM_DIR, guard)
 
     transcripts = Path(config.work_dir) / "transcripts"
     transcripts.mkdir(parents=True, exist_ok=True)

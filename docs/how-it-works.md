@@ -111,9 +111,35 @@ When evalkit compares two runs, one lost trial of a hard rule or `safety_flags` 
 the run exits 1 either way. Any other scorer regresses on a case only when it loses at least the square root of N of its
 N trials, so 3 of 5. Fewer than that can be chance.
 
-evalkit does not yet check that two runs loaded the same instruction files, model or judge. Until it does, compare the
-`loaded_files_sha256` values of two runs before you trust a comparison. Leave out the entries inside the case root: the
-settings file there holds the case root's own path, so its hash differs on every trial.
+A score can also move because something other than the plugin changed. So each run saves its **run facts**, short texts
+on what shaped it, under `config` in its `run.json`. evalkit compares two runs only when these are equal in both:
+
+| Fact | What it is | Why it must match |
+| :- | :- | :- |
+| `coordinator model` | the model that the run asks for | another model behaves differently |
+| `judge` | its model, effort and number of samples | another judge grades differently |
+| `eval code` | a hash of the code in `src/pdlc_evals/`, without the two commands that a run does not use, `judge_check.py` and `grading.py` | it holds the scorers, the judge's instructions and the launcher |
+| `evalkit code` | a hash of the installed evalkit's code | it grades too, and its version number does not change with each commit |
+| `cases` | a hash of the four states and the made-up project, as a run loads them | another state is another test |
+| `command` | a hash of `PDLC_EVALS_CLAUDE_CMD` | an extra argument can change what the coordinator does |
+| `kit` | `none`, or a hash of the kit's name and its extra arguments | a kit brings its own config folder |
+| `instruction files` | a hash of the instruction files from outside the case root, with what they import | the coordinator reads them as its instructions |
+
+A change of any of these is only shown, with both values, in the report:
+
+| Fact | What it is | Why it does not have to match |
+| :- | :- | :- |
+| `plugin commit` | the commit under test, in full | it is what you compare |
+| `settings files` | a hash of the settings files from outside the case root | they change often, and mostly without an effect on the coordinator |
+| `Claude Code` | the version that the run's own command reports | it updates itself often |
+| `budget per trial` | the cap in dollars | it matters only to a trial that reaches it |
+
+- **No fact covers** your skills, your plugins and your hook scripts, apart from the settings that turn them on, or the
+  startup file of your shell, which the Bash tool loads. Keep these the same yourself.
+- **The facts are taken once, at the start.** Each trial still records its own file hashes and Claude Code version
+  ([below](#what-a-result-holds)), so a change during a run shows there.
+- **A fact never holds a path or a name**, since evalkit prints it in full. A protected file that an instruction file
+  imports is not opened. It counts by its path alone.
 
 ## What is an error
 
