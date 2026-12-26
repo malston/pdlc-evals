@@ -818,12 +818,12 @@ def _prepare(case: Union[CaseSpec, CaseRoot], config: LaunchConfig) -> _Launch:
 SETUP_SPEC = CaseSpec(id="setup-check", profile_files={})
 
 
-def check_setup(config: LaunchConfig) -> None:
-    """Raise FatalTaskError when the setup every case shares is broken. Starts no claude.
+def check_setup(config: LaunchConfig) -> str:
+    """The plugin commit of the run, in full. Raises FatalTaskError when the setup every case shares is broken.
 
     Runs the pre-flight every case runs, on a throwaway case root in the work
     folder: the command and kit, the shell, the settings env, the protected
-    folders and the plugin checkout.
+    folders and the plugin checkout. Starts no claude.
     """
     work = Path(config.work_dir)
     try:
@@ -832,7 +832,7 @@ def check_setup(config: LaunchConfig) -> None:
     except OSError as exc:
         raise FatalTaskError(f"cannot use the work folder {work}: {exc}") from exc
     with folder as name:
-        _prepare(SETUP_SPEC, dataclasses.replace(config, work_dir=Path(name)))
+        return _prepare(SETUP_SPEC, dataclasses.replace(config, work_dir=Path(name))).case.plugin_commit
 
 
 def run_coordinator(case: Union[CaseSpec, CaseRoot], config: LaunchConfig | None = None) -> dict:

@@ -85,7 +85,7 @@ class CoordinatorTask:
         self.calls = {case_id: itertools.count(1) for case_id in specs}
 
     def start(self) -> None:
-        """Once per run: fix the config, so every case shares a work folder, and check the shared setup."""
+        """Once per run: fix the config, so every case shares a work folder and a plugin commit, and check the shared setup."""
         offline = self.launch is not None and self.launch.offline
         if not offline and not live_allowed():
             raise SpecError(f"this eval starts paid runs; set {LIVE_VAR}=1 to allow it")
@@ -100,9 +100,11 @@ class CoordinatorTask:
             raise SpecError(f"the work folder {self.config.work_dir} already holds cases from an earlier run "
                             f"({', '.join(used)}), so no case was started; give each run a new one")
         try:
-            check_setup(self.config)
+            commit = check_setup(self.config)
         except FatalTaskError as exc:
             raise SpecError(f"the setup every case shares is broken, so no case was started.\n{exc}") from exc
+        # Without this each trial would clone HEAD as it is at that moment.
+        self.config = dataclasses.replace(self.config, plugin_commit=commit)
 
     def __call__(self, example: Example) -> dict:
         number = next(self.calls[example.id])

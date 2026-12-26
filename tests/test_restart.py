@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from evalkit import FatalTaskError, RunResult, SpecError, cli, load_evals
 
+from conftest import git
 from pdlc_evals import launcher
 from pdlc_evals.launcher import LaunchConfig, check_setup
 from pdlc_evals.restart import _another_model, restart_eval
@@ -415,6 +416,22 @@ def test_every_case_of_a_run_uses_the_config_fixed_at_its_start(tmp_path, plugin
     first, second, *_ = restart.load_dataset()
     folders = {Path(restart.task(example)["transcript"]).parent for example in (first, second)}
     assert folders == {tmp_path / "work-0" / "transcripts"} and len(made) == 1
+
+
+@pytest.mark.parametrize("asked", [None, "main"])
+def test_a_commit_to_the_plugin_during_a_run_changes_no_trial(tmp_path, plugin_history, asked):
+    plugin = tmp_path / "plugin"
+    git(tmp_path, "clone", "--quiet", str(plugin_history.path), str(plugin))
+    restart = restart_eval(CASES_DIR, launch=fake(tmp_path, "restart-summary", plugin_dir=plugin, plugin_commit=asked),
+                           client=stub_judge)
+    restart.runner()
+    example = next(iter(restart.load_dataset()))
+    commits = []
+    for number in range(2):
+        commits.append(restart.task(example)["plugin_commit"])
+        git(plugin, "-c", "user.name=Test Owner", "-c", "user.email=owner@example.com", "commit", "--quiet", "--allow-empty",
+            "-m", f"Commit {number}")
+    assert commits == [plugin_history.head] * 2
 
 
 # ---- check_setup, the launcher's pre-flight on a throwaway case root ---------

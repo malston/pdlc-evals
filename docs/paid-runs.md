@@ -50,8 +50,8 @@ export PDLC_PLUGIN_COMMIT="$(git -C "$PDLC_PLUGIN_DIR" rev-parse HEAD)"
 export PDLC_EVALS_CLAUDE_CMD=claude
 ```
 
-- `PDLC_PLUGIN_COMMIT` holds every trial to one version of the plugin. Without it each trial clones whatever `HEAD` is at
-  that moment, so a commit to the plugin during a run mixes two versions.
+- `PDLC_PLUGIN_COMMIT` says which version of the plugin to test. Without it a run takes the `HEAD` of the checkout at its
+  start. Either way every trial of the run gets that one commit, also when somebody commits to the plugin meanwhile.
 - `PDLC_EVALS_CLAUDE_CMD` is `claude`, or `claude-kit <your kit>`. Set it, because the default is `claude-kit addy`, and
   "addy" is a kit on the author's machine. The free pre-flight passes with plain `claude`, but no paid run has used it yet.
 - If one of your own pdlc profiles protects a folder by a `variable`, that variable must be set in this shell too.
