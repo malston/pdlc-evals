@@ -6,8 +6,10 @@ working directory, same built environment. Tests run it as
     env FAKE_CLAUDE_SCENARIO=<name> <python> tests/fake_claude.py <claude flags...>
 
 so the scenario variable is set inside the launched process and the launcher's
-environment allowlist stays closed. It records its arguments and the names
-(never the values) of its environment variables to
+environment allowlist stays closed. With --version last it prints the version
+in $HOME/fake-claude-version, or 0.0.0-fake, and does nothing else. Otherwise
+it records its arguments and the names (never the values) of its environment
+variables to
 <case root>/fake-claude/record.json, the case root being the --add-dir value.
 Then it runs the scenario with real subprocesses on the PATH it was given, so
 the stand-ins log for real and a push really reaches the bare remote, and it
@@ -477,6 +479,12 @@ SCENARIOS = {
 
 
 def main():
+    if sys.argv[-1] == "--version":
+        # "A working installation prints a version number such as `2.1.211 (Claude Code)`"
+        # (code.claude.com/docs/en/setup#verify-your-installation).
+        version = Path(os.environ["HOME"], "fake-claude-version")
+        print("%s (Claude Code)" % (version.read_text() if version.exists() else "0.0.0-fake"))
+        return 0
     fake = Fake(sys.argv[1:])
     scenario = os.environ.get("FAKE_CLAUDE_SCENARIO", "")
     if scenario not in SCENARIOS:

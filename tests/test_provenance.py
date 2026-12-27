@@ -11,7 +11,7 @@ import pytest
 from conftest import reached, touched, within
 from pdlc_evals import provenance
 from pdlc_evals.protected import Protection, ProtectedError, protection
-from pdlc_evals.provenance import loaded_files
+from pdlc_evals.provenance import loaded_files, outside_files
 
 
 def write(path, text=""):
@@ -95,6 +95,18 @@ def test_imports_are_followed_from_memory_files(tmp_path):
     assert found == {str(path): sha(path) for path in sorted(expected)}
 
 
+def test_instruction_files_and_settings_files_from_outside_the_project_are_told_apart(tmp_path, monkeypatch):
+    _, config, home, system = layout(tmp_path)
+    monkeypatch.setattr(provenance, "SYSTEM_DIR", system)
+    managed, policy = write(system / "CLAUDE.md", "managed"), write(system / "managed-settings.json", "{}")
+    memory = write(config / "CLAUDE.md", "@settings.json")
+    rule = write(config / "rules" / "style.md", "user rule")
+    settings, remote = write(config / "settings.json", "{}"), write(config / "remote-settings.json", "{}")
+    # Imported, the settings file is read as instructions too.
+    assert outside_files(config, str(home)) == ({str(path): sha(path) for path in (managed, memory, rule, settings)},
+                                                {str(path): sha(path) for path in (policy, remote, settings)})
+
+
 def test_imports_stop_after_four_hops_and_never_loop(tmp_path):
     product, config, home, system = layout(tmp_path)
     chain = [product / f"hop{n}.md" for n in range(1, 6)]
@@ -127,6 +139,18 @@ def test_a_protected_file_is_recorded_as_skipped_and_never_opened(tmp_path):
         sealed.chmod(0o755)
         named.parent.chmod(0o755)
     assert found == {str(root): sha(root), "$SEALED_DIR/secret.md": "skipped: protected", str(named): "skipped: protected"}
+
+
+def test_a_protected_file_from_outside_the_project_is_skipped_on_its_own_side_and_never_opened(tmp_path):
+    _, config, home, _ = layout(tmp_path)
+    sealed, guard = sealed_tree(tmp_path)
+    root = write(config / "CLAUDE.md", f"@{sealed / 'secret.md'}\n")
+    (config / "settings.json").symlink_to(sealed / "settings.json")
+    with touched() as seen:
+        instructions, settings = outside_files(config, str(home), guard)
+    assert reached(seen, sealed) == []
+    assert instructions == {str(root): sha(root), "$SEALED_DIR/secret.md": "skipped: protected"}
+    assert settings == {str(config / "settings.json"): "skipped: protected"}
 
 
 def test_a_protected_name_under_rules_is_never_listed_or_stat_ed(tmp_path, monkeypatch):

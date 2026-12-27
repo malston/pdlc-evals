@@ -330,7 +330,8 @@ by its text before the disk sees it.
   array keys merge across settings files, so `allowedDomains` in the kit's settings add hosts to the empty list here.
 - **Instructions that still load.** Layer 14 excludes the memory files above the case, but the kit's user `CLAUDE.md`, its
   imports and its rules still load, as they do in a real session, and a managed `CLAUDE.md` cannot be excluded. Each result
-  hashes these files (`loaded_files_sha256`), so two runs can be compared.
+  hashes these files (`loaded_files_sha256`), so you can see which one differed. One hash of them all is a [run
+  fact](how-it-works.md#two-runs-compared), and evalkit does not compare two runs in which it differs.
 - **What you configure.** The launcher trusts the paths and tools you set for it: `HOME`, the work folder, the plugin
   checkout, the kits folder and `kits.conf`, `SHELL` and its rc file, and your own tools that claude-kit and the rc file
   find on PATH. Only the stand-ins, `git` and `claude` are checked in every PATH folder, and the command's own tokens where

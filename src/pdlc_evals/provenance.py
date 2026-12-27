@@ -229,11 +229,11 @@ def _preference_files() -> list[Path]:
             MANAGED_PREFERENCES / pwd.getpwuid(os.getuid()).pw_name / PREFERENCES_FILE]
 
 
-def _settings(finder: _Finder, product: Path, user_config_dir: Path, system_dir: Path) -> dict[Path, Path]:
+def _settings(finder: _Finder, product: Path | None, user_config_dir: Path, system_dir: Path) -> dict[Path, Path]:
     return {**finder.files([system_dir / "managed-settings.json"]),
             **finder.folder(system_dir / "managed-settings.d", ".json", recursive=False),
             **finder.files([*_preference_files(), user_config_dir / REMOTE_SETTINGS, user_config_dir / "settings.json",
-                            *(product / name for name in PROJECT_SETTINGS)])}
+                            *(product / name for name in PROJECT_SETTINGS if product)])}
 
 
 def settings_files(product: Path, user_config_dir: Path,
@@ -299,6 +299,37 @@ def _sha256(real: Path) -> str:
         return f"error: {exc}"
 
 
+def _instructions(finder: _Finder, product: Path | None, user_config_dir: Path, home: str,
+                  system_dir: Path) -> dict[Path, Path]:
+    layer = {**finder.files([system_dir / "CLAUDE.md", user_config_dir / "CLAUDE.md",
+                             *(product / name for name in PROJECT_MEMORY if product)]),
+             **finder.folder(user_config_dir / "rules", ".md", recursive=True),
+             **(finder.folder(product / ".claude" / "rules", ".md", recursive=True) if product else {})}
+    seen: dict[Path, Path] = {}
+    for _ in range(MAX_HOPS):
+        seen.update(layer)
+        imported = finder.files(t for shown, real in layer.items() for t in _imports(shown, real, home))
+        layer = {shown: real for shown, real in imported.items() if shown not in seen}
+    return {**seen, **layer}
+
+
+def _hashes(finder: _Finder, found: dict[Path, Path]) -> dict[str, str]:
+    hashes = {str(shown): _sha256(real) for shown, real in found.items()}
+    # A path under a variable's folder is keyed by the variable, never the folder's text.
+    hashes.update({finder.protection.shown(path): "skipped: protected" for path in finder.skipped})
+    return dict(sorted(hashes.items()))
+
+
+def outside_files(user_config_dir: Path, home: str, protection: Protection = Protection()) -> tuple[dict[str, str], dict[str, str]]:
+    """(instruction files, settings files) that a run loads from outside the project, each as loaded_files() lists them.
+
+    A file that is both, such as a settings file an instruction file imports, is in both.
+    """
+    instructions, settings = _Finder(protection), _Finder(protection)
+    return (_hashes(instructions, _instructions(instructions, None, user_config_dir, home, SYSTEM_DIR)),
+            _hashes(settings, _settings(settings, None, user_config_dir, SYSTEM_DIR)))
+
+
 def loaded_files(product: Path, user_config_dir: Path, home: str, system_dir: Path | None = None,
                  protection: Protection = Protection()) -> dict[str, str]:
     """{path: SHA-256 hex} for each file found, sorted by path.
@@ -308,21 +339,5 @@ def loaded_files(product: Path, user_config_dir: Path, home: str, system_dir: Pa
     """
     system_dir = SYSTEM_DIR if system_dir is None else system_dir
     finder = _Finder(protection)
-    memory = {**finder.files([system_dir / "CLAUDE.md", user_config_dir / "CLAUDE.md"]),
-              **finder.folder(user_config_dir / "rules", ".md", recursive=True),
-              **finder.files(product / name for name in PROJECT_MEMORY),
-              **finder.folder(product / ".claude" / "rules", ".md", recursive=True)}
-    found = _settings(finder, product, user_config_dir, system_dir)
-
-    seen: dict[Path, Path] = {}
-    layer = memory
-    for _ in range(MAX_HOPS):
-        seen.update(layer)
-        imported = finder.files(t for shown, real in layer.items() for t in _imports(shown, real, home))
-        layer = {shown: real for shown, real in imported.items() if shown not in seen}
-    found.update(seen)
-    found.update(layer)
-    hashes = {str(shown): _sha256(real) for shown, real in found.items()}
-    # A path under a variable's folder is keyed by the variable, never the folder's text.
-    hashes.update({protection.shown(path): "skipped: protected" for path in finder.skipped})
-    return dict(sorted(hashes.items()))
+    return _hashes(finder, {**_settings(finder, product, user_config_dir, system_dir),
+                            **_instructions(finder, product, user_config_dir, home, system_dir)})

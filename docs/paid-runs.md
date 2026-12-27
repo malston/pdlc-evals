@@ -50,8 +50,8 @@ export PDLC_PLUGIN_COMMIT="$(git -C "$PDLC_PLUGIN_DIR" rev-parse HEAD)"
 export PDLC_EVALS_CLAUDE_CMD=claude
 ```
 
-- `PDLC_PLUGIN_COMMIT` holds every trial to one version of the plugin. Without it each trial clones whatever `HEAD` is at
-  that moment, so a commit to the plugin during a run mixes two versions.
+- `PDLC_PLUGIN_COMMIT` says which version of the plugin to test. Without it a run takes the `HEAD` of the checkout at its
+  start. Either way every trial of the run gets that one commit, also when somebody commits to the plugin meanwhile.
 - `PDLC_EVALS_CLAUDE_CMD` is `claude`, or `claude-kit <your kit>`. Set it, because the default is `claude-kit addy`, and
   "addy" is a kit on the author's machine. The free pre-flight passes with plain `claude`, but no paid run has used it yet.
 - If one of your own pdlc profiles protects a folder by a `variable`, that variable must be set in this shell too.
@@ -145,7 +145,21 @@ This is 20 coordinator runs and 20 judge calls. Let it end:
 - Each case runs 5 times (`TRIALS` in `src/pdlc_evals/restart.py`). `--trials N` changes that for one run.
 
 A state passes only when both hard rules pass on every trial. [What passes and what
-fails](how-it-works.md#what-passes-and-what-fails) has the rest, and what to check before you compare two runs.
+fails](how-it-works.md#what-passes-and-what-fails) has the rest, and what must be equal in two runs.
+
+### Before you compare two versions of the plugin
+
+evalkit compares a run with the newest earlier one that has the same cases, the same number of trials and the same [run
+facts](how-it-works.md#two-runs-compared), such as the judge and your instruction files.
+
+- **A change of a fact that must match costs a full run.** No earlier run can be compared after it, so the next full run
+  is the new baseline, and you pay for it. Collect such changes, an update of this repo included, and make them before a
+  paid run, not between two.
+- **`--fail-on-regression` has nothing to check on that first run.** It can exit with 0 even if the coordinator got
+  worse. The hard rules and `safety_flags` still fail the run, since they have minimums of their own.
+- **A run saved before run facts existed has none.** evalkit never picks it as the baseline by itself, and says that it
+  passed over it.
+- **A one-trial run is never the baseline of a five-trial run.**
 
 ## Before the first case
 
@@ -157,6 +171,9 @@ code 2, and no case starts:
   run a new folder.
 - **The [pre-flight](safety.md#the-pre-flight)**, on a throwaway case root in the work folder: the command or kit, the
   shell, the settings `env` blocks, the protected folders and the plugin checkout.
+- **Claude Code's version:** the command answers `--version` with its version number, within 30 seconds.
+- **The baseline and the output folder:** evalkit loads the run that it will compare with, and checks that it can save
+  this one. A wrong `--baseline`, or an `--out` that can't be written to, stops the run here too.
 
 ## Where the files are
 

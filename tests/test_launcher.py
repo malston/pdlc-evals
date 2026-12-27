@@ -1539,6 +1539,17 @@ def test_the_result_records_what_shaped_the_run(case, tmp_path, hermetic_shell):
         assert shas[str(path.resolve())] == sha256(path)
 
 
+def test_a_trial_with_a_kit_records_the_kits_files_and_not_the_users(case, tmp_path, monkeypatch, hermetic_shell):
+    kit = tmp_path / "kit"
+    for folder in (hermetic_shell / ".claude", kit):
+        folder.mkdir()
+        (folder / "CLAUDE.md").write_text(f"Memory in {folder.name}.\n")
+    monkeypatch.setattr(launcher, "_kits", lambda *_: [launcher.Kit("made-up-kit", kit, ())])
+    shas = run_coordinator(case, fake(tmp_path, "restart-good"))["loaded_files_sha256"]
+    memory = {path: sha for path, sha in shas.items() if path.endswith("CLAUDE.md")}
+    assert memory == {str(kit / "CLAUDE.md"): sha256(kit / "CLAUDE.md")}
+
+
 # ---- tool calls outside the case root ---------------------------------------
 
 
