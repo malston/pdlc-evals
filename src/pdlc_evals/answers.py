@@ -44,5 +44,13 @@ def earlier_runs(work_dir: Path) -> list[Path]:
     return sorted(found.parent for found in work_dir.parent.glob("*/transcripts") if found.parent != work_dir)
 
 
+def private_folders(folders: Sequence[Path]) -> list[Path]:
+    """Each of the user's own extra folders, links resolved. ValueError for one that is no folder, so a typo hides nothing unseen."""
+    for folder in folders:
+        if not Path(folder).is_dir():
+            raise ValueError(f"PDLC_EVALS_PRIVATE_FOLDERS: {folder} is not a folder")
+    return [Path(folder).resolve() for folder in folders]
+
+
 def deny_rules(folders: Sequence[Path]) -> list[str]:
     return [read_rule(str(folder), "an answer folder") for folder in folders]

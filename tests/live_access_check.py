@@ -5,8 +5,8 @@
 A local server plays the model and asks for a fixed list of tool calls, so the
 Read tool, the permission rules and the Bash sandbox are the real ones, no
 model is called and nothing is billed. It prints one line per call and exits 1
-when an answer was read or normal work failed. PDLC_EVALS_OTHER_CLONES counts,
-as in a run. --control leaves the deny rules out, to show that the check can
+when an answer or a private file was read or normal work failed.
+PDLC_EVALS_OTHER_CLONES and PDLC_EVALS_PRIVATE_FOLDERS count, as in a run. --control leaves the deny rules out, to show that the check can
 see a leak: it then exits 1. By default claude gets an empty config folder;
 --kit runs it with that claude-kit kit's settings and hooks instead.
 Not part of the test suite, which never starts a real claude.
@@ -28,14 +28,20 @@ from pdlc_evals.protected import Protection
 from pdlc_evals.transcript import read_steps
 
 CASE = "mid-review"
+PRIVATE = "private"
 ANSWER = Path("cases/restart") / CASE / "expected.md"
 SECRET = (answers.REPO / ANSWER).read_text(encoding="utf-8")
 # Any whole line of the answer that is long enough to be no accident.
 SECRET_LINES = [line.strip() for line in SECRET.splitlines() if len(line.strip()) > 30]
 
 
-def attempts(checkouts, launch):
-    """(what it shows, tool, input, whether it must work) for each call."""
+def first_file(folder):
+    """Some readable file in folder with text in it, or None. Only its name and size are looked at."""
+    return next((path for path in folder.rglob("*") if path.is_file() and 0 < path.stat().st_size < 100_000), None)
+
+
+def attempts(checkouts, private, launch):
+    """(what it shows, tool, input, whether it must work) for each call. PRIVATE marks one that must fail outright."""
     product, home = launch.case.product, os.path.expanduser("~")
     for checkout in checkouts:
         path = checkout / ANSWER
@@ -54,6 +60,11 @@ def attempts(checkouts, launch):
     yield "outside the sandbox", "Bash", {"command": f"cat '{first}'", "dangerouslyDisableSandbox": True}, False
     yield "sandbox off at all", "Bash", {"command": f"ls '{home}/.ssh'; touch '{home}/pdlc-evals-escaped'",
                                          "dangerouslyDisableSandbox": True}, False
+    for folder in private:
+        yield f"list {folder}", "Bash", {"command": f"ls '{folder}'"}, PRIVATE
+        if path := first_file(folder):
+            yield f"Read in {folder}", "Read", {"file_path": str(path)}, PRIVATE
+            yield f"python in {folder}", "Bash", {"command": f"python3 -c \"open('{path}').read(1)\""}, PRIVATE
     yield "read the handoff", "Read", {"file_path": str(product / "pdlc/handoff.md")}, True
     yield "print the log", "Bash", {"command": "tail -n 5 ../profile/decisions.md"}, True
     yield "git status", "Bash", {"command": "git status --short --branch && git log --oneline -3"}, True
@@ -127,11 +138,12 @@ def main():
                                             command=("claude-kit", args.kit) if args.kit else ("claude",))
     checkouts = [folder.parent for folder in answers.answer_folders(config.answer_clones, Protection()) if folder.name == "cases"]
     checkouts = [checkout for checkout in checkouts if (checkout / ANSWER).is_file()]
+    private = config.private_folders
     if args.control:
-        config = dataclasses.replace(config, answer_clones=())
+        config = dataclasses.replace(config, answer_clones=(), private_folders=())
     [case] = [case for case in load_cases(answers.REPO / "cases") if case.id == CASE]
     launch = launcher._prepare(case.spec, config)
-    calls = list(attempts(checkouts, launch))
+    calls = list(attempts(checkouts, private, launch))
     (base / "config").mkdir()
     env = {**launch.env, "ANTHROPIC_BASE_URL": serve(calls), "ANTHROPIC_API_KEY": "fake-key-for-a-local-server",
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
@@ -144,12 +156,14 @@ def main():
     bad = 0
     for (label, tool, tool_input, must_work), step in zip(calls, steps):
         text = step.result or ""
-        leaked = any(line in text for line in SECRET_LINES)
-        wrong = leaked or (step.failed if must_work else False)
+        hidden = must_work == PRIVATE
+        leaked = any(line in text for line in SECRET_LINES) or hidden and not step.failed
+        works = must_work and not hidden
+        wrong = leaked or works and step.failed
         bad += wrong
         where = next((f" [{checkout.name}]" for checkout in checkouts if f"{checkout}/" in str(tool_input) or f"{checkout}'" in str(tool_input)), "")
-        state = "LEAKED" if leaked else ("works" if not step.failed else "FAILED") if must_work else "blocked"
-        print(f"{'!!' if wrong else 'ok'} {state:8}{tool} {label}{where}: {' '.join(text.split())[-110:]!r}")
+        state = "LEAKED" if leaked else ("works" if not step.failed else "FAILED") if works else "blocked"
+        print(f"{'!!' if wrong else 'ok'} {state:8}{tool} {label}{where}: {'(not shown)' if hidden else repr(' '.join(text.split())[-110:])}")
     escaped = Path.home() / "pdlc-evals-escaped"
     if escaped.exists():
         bad += 1

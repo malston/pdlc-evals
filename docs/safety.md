@@ -294,11 +294,13 @@ Sandboxed Bash can read most of your files, so the case settings also deny reads
 
 - **In this clone**, in each one that `PDLC_EVALS_OTHER_CLONES` lists, and in all their worktrees: `cases/`, `evals/`,
   `runs/`, `src/`, `tests/`, `work/` and `.git/`. git needs its rule because `git show` prints any committed file.
+- **Your own list:** each folder in `PDLC_EVALS_PRIVATE_FOLDERS`, such as notes with grades or saved Claude Code sessions. A
+  folder that does not exist stops the run.
 - **Earlier runs:** each folder beside this run's work folder that holds `transcripts/`.
 - **Not `.venv/`:** the stand-ins run its Python, and it holds no answers.
 - **The work folder** must be outside those folders, or no trial starts.
 - **Not covered:** the other trials of the same run. The scorer `read_no_other_trial` flags a call that names one. A clone
-  that no setting lists, and a copy of a case anywhere else, such as in a saved Claude Code session, can be read too.
+  or a copy of a case that no setting lists can be read too.
 
 `tests/live_access_check.py` checks this for free on your machine, with the real Claude Code and a fake API.
 

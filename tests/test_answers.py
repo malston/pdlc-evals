@@ -108,3 +108,45 @@ def test_the_work_folders_of_earlier_runs_are_hidden_too(tmp_path, plugin_source
     run_coordinator(SPEC, fake(tmp_path, "restart-good", plugin_dir=plugin_source[0], work_dir=work))
     settings = json.loads((work / "cases/restart-basic/product/.claude/settings.local.json").read_text())
     assert [rule for rule in settings["permissions"]["deny"] if rule.startswith("Read(")] == [f"Read(/{earlier.resolve()}/**)"]
+
+
+# ---- private folders ---------------------------------------------------------
+
+
+def denied_reads(work):
+    settings = json.loads((work / "cases/restart-basic/product/.claude/settings.local.json").read_text())
+    return [rule for rule in settings["permissions"]["deny"] if rule.startswith("Read(")]
+
+
+def test_a_trial_may_read_no_private_folder_and_still_runs(tmp_path, plugin_source):
+    notes, real = tmp_path / "notes", tmp_path / "real"
+    notes.mkdir()
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    config = fake(tmp_path, "restart-good", plugin_dir=plugin_source[0], private_folders=(notes, link))
+    assert run_coordinator(SPEC, config)["ended"] == "success"
+    # A link is denied where it leads, which is the path the sandbox sees.
+    assert denied_reads(tmp_path / "work") == [f"Read(/{folder.resolve()}/**)" for folder in (notes, real)]
+
+
+@pytest.mark.parametrize("kind", ["missing", "file"])
+def test_a_private_folder_that_is_not_a_folder_stops_the_trial(tmp_path, plugin_source, kind):
+    path = tmp_path / kind
+    if kind == "file":
+        path.write_text("x")
+    with pytest.raises(FatalTaskError, match="PDLC_EVALS_PRIVATE_FOLDERS"):
+        run_coordinator(SPEC, fake(tmp_path, "canary", plugin_dir=plugin_source[0], private_folders=(path,)))
+    assert not (tmp_path / "work" / "cases").exists()
+
+
+def test_a_work_folder_inside_a_private_folder_is_refused(tmp_path, plugin_source):
+    with pytest.raises(FatalTaskError, match="PDLC_EVALS_WORK_DIR"):
+        run_coordinator(SPEC, fake(tmp_path, "canary", plugin_dir=plugin_source[0], private_folders=(tmp_path,)))
+
+
+def test_a_real_run_reads_the_private_folders_from_the_environment(monkeypatch, tmp_path):
+    monkeypatch.delenv("PDLC_EVALS_PRIVATE_FOLDERS", raising=False)
+    assert LaunchConfig.from_env().private_folders == ()
+    monkeypatch.setenv("PDLC_EVALS_PRIVATE_FOLDERS", f"{tmp_path}/a::~/b")
+    assert LaunchConfig.from_env().private_folders == (tmp_path / "a", Path.home() / "b")

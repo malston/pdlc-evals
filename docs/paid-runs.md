@@ -85,6 +85,7 @@ All optional except the plugin checkout:
 | `PDLC_EVALS_BUDGET_USD` | `1.00` | `--max-budget-usd` per trial |
 | `PDLC_EVALS_WORK_DIR` | `~/pdlc-evals-work/<timestamp>/` | where case roots and transcripts go; a new folder for each run, outside every clone of this repo |
 | `PDLC_EVALS_OTHER_CLONES` | none | other clones of this repo, with `:` between them, whose [answers](safety.md#15-the-answers) no trial may read; this one and all its worktrees are always covered |
+| `PDLC_EVALS_PRIVATE_FOLDERS` | none | other folders, with `:` between them, that no trial may read, such as notes with grades or saved Claude Code sessions; each must exist |
 
 The model every run asks for is `MODEL` in `src/pdlc_evals/launcher.py`, not a variable.
 

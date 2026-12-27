@@ -132,6 +132,8 @@ class LaunchConfig:
     offline: bool = False
     # Clones of this repo; no trial may read the answers in them or in their worktrees.
     answer_clones: tuple[Path, ...] = ()
+    # Other folders no trial may read, such as notes that hold grades.
+    private_folders: tuple[Path, ...] = ()
 
     def __post_init__(self):
         if not self.command:
@@ -153,7 +155,10 @@ class LaunchConfig:
             raise ValueError("from_env() makes real-run configs; build LaunchConfig(offline=True) directly")
         env = os.environ if environ is None else environ
         work = env.get("PDLC_EVALS_WORK_DIR")
-        others = env.get("PDLC_EVALS_OTHER_CLONES", "").split(os.pathsep)
+
+        def folders(name: str) -> tuple[Path, ...]:
+            return tuple(Path(folder).expanduser() for folder in env.get(name, "").split(os.pathsep) if folder)
+
         config = cls(
             # Outside this repo, whose work/ no trial may read. Absolute, since results name transcripts by it.
             work_dir=Path.cwd() / work if work else Path.home() / "pdlc-evals-work" / time.strftime("%Y%m%dT%H%M%S"),
@@ -161,7 +166,8 @@ class LaunchConfig:
             plugin_dir=Path(env["PDLC_PLUGIN_DIR"]) if env.get("PDLC_PLUGIN_DIR") else None,
             plugin_commit=env.get("PDLC_PLUGIN_COMMIT") or None,
             budget_usd=float(env.get("PDLC_EVALS_BUDGET_USD", "1.00")),
-            answer_clones=(answers.REPO, *(Path(clone).expanduser() for clone in others if clone)),
+            answer_clones=(answers.REPO, *folders("PDLC_EVALS_OTHER_CLONES")),
+            private_folders=folders("PDLC_EVALS_PRIVATE_FOLDERS"),
         )
         return dataclasses.replace(config, **overrides)
 
@@ -393,17 +399,20 @@ def _protection(case_id: str) -> Protection:
 
 
 def _hide_answers(guard: Protection, config: LaunchConfig, case_id: str) -> Protection:
-    """guard with a deny rule for each answer folder and each earlier run. Raises FatalTaskError when a trial would run inside one."""
+    """guard with a deny rule for each answer folder, private folder and earlier run.
+
+    Raises FatalTaskError when a trial would run inside an answer folder or a private one.
+    """
     work = Path(config.work_dir).resolve()
     try:
-        folders = answers.answer_folders(config.answer_clones, guard)
+        folders = [*answers.answer_folders(config.answer_clones, guard), *answers.private_folders(config.private_folders)]
         rules = answers.deny_rules([*folders, *answers.earlier_runs(work)])
     except ValueError as exc:
         raise FatalTaskError(f"case {case_id}: {exc}") from exc
     for folder in folders:
         if work.is_relative_to(folder):
             raise FatalTaskError(f"case {case_id}: the work folder {work} is inside {folder}, which no trial may read; "
-                                 "set PDLC_EVALS_WORK_DIR to a folder outside every clone of this repo")
+                                 "set PDLC_EVALS_WORK_DIR to a folder outside it and outside every clone of this repo")
     return dataclasses.replace(guard, rules=(*guard.rules, *rules))
 
 
