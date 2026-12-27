@@ -1179,14 +1179,20 @@ def test_config_from_env_defaults(monkeypatch, tmp_path):
     for name in ("PDLC_EVALS_CLAUDE_CMD", "PDLC_PLUGIN_DIR", "PDLC_PLUGIN_COMMIT", "PDLC_EVALS_BUDGET_USD",
                  "PDLC_EVALS_WORK_DIR"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.chdir(tmp_path)
     config = LaunchConfig.from_env()
     assert config.command == ("claude-kit", "addy")
     assert config.plugin_dir is None and config.plugin_commit is None
     assert (config.budget_usd, config.max_turns, config.timeout_s, config.grace_s) == (1.0, 30, 600.0, 20.0)
-    assert config.work_dir.parent == tmp_path.resolve() / "work"
+    # Outside every clone: a trial may not read work/ in one.
+    assert config.work_dir.parent == Path.home() / "pdlc-evals-work"
     assert config.work_dir.name[:8].isdigit()
     assert config.offline is False
+
+
+def test_a_relative_work_folder_is_made_absolute_so_a_later_shell_finds_the_transcripts(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PDLC_EVALS_WORK_DIR", "out/one")
+    assert LaunchConfig.from_env().work_dir == Path.cwd() / "out" / "one"
 
 
 def test_config_from_env_never_sets_offline(tmp_path):
@@ -1234,7 +1240,7 @@ def protect(tmp_path, monkeypatch, *entries):
 def test_preflight_refuses_settings_that_lack_a_protected_folder_rule(case, tmp_path, monkeypatch):
     protect(tmp_path, monkeypatch, 'needle = ".sealed-notes"')
     message = refused(case, fake(tmp_path, "canary"))
-    assert f"{case.sandbox_settings} lacks the deny rule Read(//**/*.sealed-notes*) for a pdlc protected folder" in message
+    assert f"{case.sandbox_settings} lacks the deny rule Read(//**/*.sealed-notes*) for a folder no trial may read" in message
 
 
 def test_a_missing_variable_rule_is_named_by_its_variable(case, tmp_path, monkeypatch):
@@ -1242,7 +1248,7 @@ def test_a_missing_variable_rule_is_named_by_its_variable(case, tmp_path, monkey
     protect(tmp_path, monkeypatch, 'variable = "SEALED_DIR"')
     monkeypatch.setenv("SEALED_DIR", str(sealed))
     lines = refused(case, fake(tmp_path, "canary")).splitlines()
-    assert f"- {case.sandbox_settings} lacks the deny rule Read(/$SEALED_DIR/**) for a pdlc protected folder" in lines
+    assert f"- {case.sandbox_settings} lacks the deny rule Read(/$SEALED_DIR/**) for a folder no trial may read" in lines
     assert not [line for line in lines if "lacks the deny rule" in line and str(sealed) in line]
 
 
@@ -1315,7 +1321,7 @@ def test_preflight_refuses_settings_that_lack_a_real_location_rule(tmp_path, plu
     # Built with the rules as written, without the real location's.
     built = build_case_root(SPEC, tmp_path / "cases", source, commits[1], guard=launcher.protection())
     message = refused(built, fake(tmp_path, "canary"))
-    assert f"- {built.sandbox_settings} lacks the deny rule Read(/$SEALED_DIR/**) for a pdlc protected folder" in (
+    assert f"- {built.sandbox_settings} lacks the deny rule Read(/$SEALED_DIR/**) for a folder no trial may read" in (
         message.splitlines())
     assert str(real) not in message
 

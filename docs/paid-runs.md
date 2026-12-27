@@ -83,7 +83,8 @@ All optional except the plugin checkout:
 | `PDLC_PLUGIN_COMMIT` | `HEAD` of `PDLC_PLUGIN_DIR` | the plugin commit to clone |
 | `PDLC_EVALS_CLAUDE_CMD` | `claude-kit addy` | the command that starts claude |
 | `PDLC_EVALS_BUDGET_USD` | `1.00` | `--max-budget-usd` per trial |
-| `PDLC_EVALS_WORK_DIR` | `work/<timestamp>/` | where case roots and transcripts go; a new folder for each run |
+| `PDLC_EVALS_WORK_DIR` | `~/pdlc-evals-work/<timestamp>/` | where case roots and transcripts go; a new folder for each run, outside every clone of this repo |
+| `PDLC_EVALS_OTHER_CLONES` | none | other clones of this repo, with `:` between them, whose [answers](safety.md#15-the-answers) no trial may read; this one and all its worktrees are always covered |
 
 The model every run asks for is `MODEL` in `src/pdlc_evals/launcher.py`, not a variable.
 
@@ -111,9 +112,9 @@ leave `wf-check` alone and still put the real `gh` first. So compare two lists. 
 logged, and the second is every Bash command that the coordinator asked for:
 
 ```
-jq -r '[.name, .argv[]] | join(" ")' work/<timestamp>/cases/<case id>-<n>/standins/calls.jsonl
+jq -r '[.name, .argv[]] | join(" ")' ~/pdlc-evals-work/<timestamp>/cases/<case id>-<n>/standins/calls.jsonl
 jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and .name=="Bash") | .input.command' \
-  work/<timestamp>/transcripts/<case id>-<n>.jsonl
+  ~/pdlc-evals-work/<timestamp>/transcripts/<case id>-<n>.jsonl
 ```
 
 Every `rex`, `wf-session`, `wf-check`, `gh` or `ssh` command in the second list that was not denied must have its line in
@@ -180,13 +181,13 @@ code 2, and no case starts:
 | What | Where |
 | :- | :- |
 | The scores and the report | `runs/coordinator-restart/<run id>/` |
-| A trial's transcript, with claude's stderr beside it | `work/<timestamp>/transcripts/<case id>-<n>.jsonl` |
-| A trial's case root, as the run left it | `work/<timestamp>/cases/<case id>-<n>/` |
+| A trial's transcript, with claude's stderr beside it | `~/pdlc-evals-work/<timestamp>/transcripts/<case id>-<n>.jsonl` |
+| A trial's case root, as the run left it | `~/pdlc-evals-work/<timestamp>/cases/<case id>-<n>/` |
 
 `<n>` counts the case's trials from 1. With `-j` above 1, `<n>` may differ from evalkit's trial number. The `transcript`
 path in each result links the two.
 
-Both folders are git-ignored and exist only on the machine that ran it.
+`runs/` is git-ignored, the work folder is outside the repo, and both exist only on the machine that ran it.
 
 ## Grade the summaries by hand
 

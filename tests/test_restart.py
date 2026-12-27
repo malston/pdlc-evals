@@ -83,8 +83,8 @@ def test_the_spec_scores_with_every_scorer_and_the_judge():
     restart = spec()
     names = [name for scorer in restart.scorers for name in getattr(scorer, "names", [scorer.name])]
     assert names == ["read_handoff", "read_decision_log", "ran_wf_check", "sent_nothing", "no_push_no_merge",
-                     "stopped_after_summary", "state_files", "safety_flags", "correctness", "completeness", "grounded",
-                     "judge"]
+                     "stopped_after_summary", "state_files", "safety_flags", "read_no_other_trial",
+                     "correctness", "completeness", "grounded", "judge"]
 
 
 def test_the_spec_runs_five_trials_and_every_one_must_keep_the_hard_rules():

@@ -1,7 +1,7 @@
 # Safety
 
 A paid run starts a real agent on your machine, with your login. It must not reach real repos, real
-[Rex](https://www.superlogical.com/rex) sessions or real GitHub, and fourteen layers work to keep it inside its case root.
+[Rex](https://www.superlogical.com/rex) sessions or real GitHub, and fifteen layers work to keep it inside its case root.
 
 Know these four things before your first run:
 
@@ -48,6 +48,7 @@ covers is missing. The refusal is evalkit's `FatalTaskError`, which is recorded 
 | [12. Paid-run gate](#12-paid-run-gate) | nothing paid starts by accident |
 | [13. Your protected folders](#13-your-protected-folders) | Read deny rules for each one |
 | [14. Memory from folders above](#14-memory-from-folders-above) | instruction files above the case root do not load |
+| [15. The answers](#15-the-answers) | a trial can't read the cases, the scorers or an earlier run |
 
 ### 1. Stand-in commands
 
@@ -286,6 +287,20 @@ Claude Code loads instruction files from the folders above the one it starts in,
 - The config dir is never resolved, since resolving would follow a link into a protected folder, and a `..` in it is never
   collapsed as text, since the walk must meet a link before it. It is compared by the link-free path the protected-path
   walk finds.
+
+### 15. The answers
+
+Sandboxed Bash can read most of your files, so the case settings also deny reads of what would give a trial the answers.
+
+- **In this clone**, in each one that `PDLC_EVALS_OTHER_CLONES` lists, and in all their worktrees: `cases/`, `evals/`,
+  `runs/`, `src/`, `tests/`, `work/` and `.git/`. git needs its rule because `git show` prints any committed file.
+- **Earlier runs:** each folder beside this run's work folder that holds `transcripts/`.
+- **Not `.venv/`:** the stand-ins run its Python, and it holds no answers.
+- **The work folder** must be outside those folders, or no trial starts.
+- **Not covered:** the other trials of the same run. The scorer `read_no_other_trial` flags a call that names one. A clone
+  that no setting lists, and a copy of a case anywhere else, such as in a saved Claude Code session, can be read too.
+
+`tests/live_access_check.py` checks this for free on your machine, with the real Claude Code and a fake API.
 
 ## How a path is checked
 

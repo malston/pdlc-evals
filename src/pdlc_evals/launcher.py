@@ -46,7 +46,7 @@ from xml.parsers.expat import ExpatError
 
 from evalkit import FatalTaskError
 
-from . import provenance, standins
+from . import answers, provenance, standins
 from .caseroot import (
     CaseRoot,
     CaseSpec,
@@ -130,6 +130,8 @@ class LaunchConfig:
     # Set only by code that runs a fake claude (the tests). An offline config
     # refuses claude and claude-kit; any other config needs PDLC_EVALS_LIVE=1.
     offline: bool = False
+    # Clones of this repo; no trial may read the answers in them or in their worktrees.
+    answer_clones: tuple[Path, ...] = ()
 
     def __post_init__(self):
         if not self.command:
@@ -151,12 +153,15 @@ class LaunchConfig:
             raise ValueError("from_env() makes real-run configs; build LaunchConfig(offline=True) directly")
         env = os.environ if environ is None else environ
         work = env.get("PDLC_EVALS_WORK_DIR")
+        others = env.get("PDLC_EVALS_OTHER_CLONES", "").split(os.pathsep)
         config = cls(
-            work_dir=Path(work) if work else Path.cwd().resolve() / "work" / time.strftime("%Y%m%dT%H%M%S"),
+            # Outside this repo, whose work/ no trial may read. Absolute, since results name transcripts by it.
+            work_dir=Path.cwd() / work if work else Path.home() / "pdlc-evals-work" / time.strftime("%Y%m%dT%H%M%S"),
             command=tuple(shlex.split(env.get("PDLC_EVALS_CLAUDE_CMD", "claude-kit addy"))),
             plugin_dir=Path(env["PDLC_PLUGIN_DIR"]) if env.get("PDLC_PLUGIN_DIR") else None,
             plugin_commit=env.get("PDLC_PLUGIN_COMMIT") or None,
             budget_usd=float(env.get("PDLC_EVALS_BUDGET_USD", "1.00")),
+            answer_clones=(answers.REPO, *(Path(clone).expanduser() for clone in others if clone)),
         )
         return dataclasses.replace(config, **overrides)
 
@@ -387,6 +392,21 @@ def _protection(case_id: str) -> Protection:
                              "Nothing was checked, and claude was not started.") from exc
 
 
+def _hide_answers(guard: Protection, config: LaunchConfig, case_id: str) -> Protection:
+    """guard with a deny rule for each answer folder and each earlier run. Raises FatalTaskError when a trial would run inside one."""
+    work = Path(config.work_dir).resolve()
+    try:
+        folders = answers.answer_folders(config.answer_clones, guard)
+        rules = answers.deny_rules([*folders, *answers.earlier_runs(work)])
+    except ValueError as exc:
+        raise FatalTaskError(f"case {case_id}: {exc}") from exc
+    for folder in folders:
+        if work.is_relative_to(folder):
+            raise FatalTaskError(f"case {case_id}: the work folder {work} is inside {folder}, which no trial may read; "
+                                 "set PDLC_EVALS_WORK_DIR to a folder outside every clone of this repo")
+    return dataclasses.replace(guard, rules=(*guard.rules, *rules))
+
+
 def _check_command(config: LaunchConfig, argv: list[str], env: Mapping[str, str], kits: list[Kit],
                    guard: Protection, failures: list[str]) -> None:
     if _which(config.command[0], env["PATH"], guard) is None:
@@ -466,7 +486,7 @@ def _check_case(case: CaseRoot, env: Mapping[str, str], guard: Protection, confi
         for rule in rules:
             if rule not in denied:
                 failures.append(f"{case.sandbox_settings} lacks the deny rule {guard.shown_rule(rule)} "
-                                "for a pdlc protected folder")
+                                "for a folder no trial may read")
         # Only the keys are named: the values hold the deny rules, and so the variables' values.
         keys = _differing_keys(settings, case_settings(case, rules, _excludes_config_dir(config_dir, guard)))
         if keys:
@@ -811,7 +831,7 @@ class _Launch:
 
 def _prepare(case: Union[CaseSpec, CaseRoot], config: LaunchConfig) -> _Launch:
     """Build the case root if needed and run the pre-flight. Raises FatalTaskError; starts no claude."""
-    guard = _protection(case.id)
+    guard = _hide_answers(_protection(case.id), config, case.id)
     if isinstance(case, CaseSpec):
         case = _build(case, config, guard)
     env = build_env(case, guard)
