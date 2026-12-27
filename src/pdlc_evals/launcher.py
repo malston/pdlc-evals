@@ -405,8 +405,8 @@ def _hide_answers(guard: Protection, config: LaunchConfig, case_id: str) -> Prot
     """
     work = Path(config.work_dir).resolve()
     try:
-        folders = [*answers.answer_folders(config.answer_clones, guard), *answers.private_folders(config.private_folders)]
-        rules = answers.deny_rules([*folders, *answers.earlier_runs(work)])
+        folders = [*answers.answer_folders(config.answer_clones, guard), *answers.private_folders(config.private_folders, guard)]
+        rules = answers.deny_rules([*folders, *answers.earlier_runs(work, guard)])
     except ValueError as exc:
         raise FatalTaskError(f"case {case_id}: {exc}") from exc
     for folder in folders:

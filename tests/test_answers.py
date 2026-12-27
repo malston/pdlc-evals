@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from evalkit import FatalTaskError
 
-from conftest import git
+from conftest import git, reached, touched
 from pdlc_evals import answers
 from pdlc_evals.launcher import LaunchConfig, run_coordinator
 from pdlc_evals.protected import Protection
@@ -108,6 +108,54 @@ def test_the_work_folders_of_earlier_runs_are_hidden_too(tmp_path, plugin_source
     run_coordinator(SPEC, fake(tmp_path, "restart-good", plugin_dir=plugin_source[0], work_dir=work))
     settings = json.loads((work / "cases/restart-basic/product/.claude/settings.local.json").read_text())
     assert [rule for rule in settings["permissions"]["deny"] if rule.startswith("Read(")] == [f"Read(/{earlier.resolve()}/**)"]
+
+
+def test_a_linked_earlier_run_is_hidden_where_it_leads(tmp_path):
+    work, elsewhere = tmp_path / "all" / "run.2", tmp_path / "elsewhere"
+    work.mkdir(parents=True)
+    (elsewhere / "transcripts").mkdir(parents=True)
+    (tmp_path / "all" / "run.1").symlink_to(elsewhere)
+    assert answers.earlier_runs(work, Protection()) == [elsewhere]
+
+
+def test_a_work_folder_with_nothing_beside_it_has_no_earlier_runs(tmp_path):
+    assert answers.earlier_runs(tmp_path / "not-made-yet" / "run.1", Protection()) == []
+
+
+# ---- the user's protected folders --------------------------------------------
+
+
+@pytest.fixture
+def sealed(tmp_path):
+    """(a protected folder that looks like an earlier run and a clone, a link into it, the guard that covers it)."""
+    folder = tmp_path / "all" / "sealed"
+    (folder / "transcripts").mkdir(parents=True)
+    (folder / ".git").mkdir()
+    link = tmp_path / "all" / "link"
+    link.symlink_to(folder)
+    return folder, link, Protection(folders=((str(folder), "SEALED_DIR"),))
+
+
+def test_a_protected_folder_beside_the_work_folder_is_never_touched(tmp_path, sealed):
+    folder, _, guard = sealed
+    with touched() as seen:
+        found = answers.earlier_runs(tmp_path / "all" / "run.1", guard)
+    assert found == [] and reached(seen, folder) == []
+
+
+@pytest.mark.parametrize("which", [0, 1], ids=["itself", "a link into it"])
+def test_a_protected_private_folder_is_never_touched(sealed, which):
+    # Its own entry already denies it.
+    with touched() as seen:
+        found = answers.private_folders([sealed[which]], sealed[2])
+    assert found == [] and reached(seen, sealed[0]) == []
+
+
+@pytest.mark.parametrize("which", [0, 1], ids=["itself", "a link into it"])
+def test_a_protected_clone_is_never_touched(sealed, which):
+    with touched() as seen:
+        found = answers.answer_folders([sealed[which]], sealed[2])
+    assert found == [] and reached(seen, sealed[0]) == []
 
 
 # ---- private folders ---------------------------------------------------------
