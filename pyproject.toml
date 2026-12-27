@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
-    "evalkit @ git+https://github.com/malston/evalkit@71eb6287b1dda32c979ca030a3092d72a48f8142",
+    "evalkit @ git+https://github.com/malston/evalkit@bac5d3583e551ecbe92f5d7a043008d2d113db8e",
     # protected.py reads TOML; tomllib arrived in Python 3.11.
     "tomli>=2; python_version < '3.11'",
 ]
@@ -21,7 +21,7 @@ dependencies = [
 dev = ["pytest>=8", "ruff==0.15.21"]
 # Only the LLM judge needs the anthropic SDK.
 live = [
-    "evalkit[anthropic] @ git+https://github.com/malston/evalkit@71eb6287b1dda32c979ca030a3092d72a48f8142",
+    "evalkit[anthropic] @ git+https://github.com/malston/evalkit@bac5d3583e551ecbe92f5d7a043008d2d113db8e",
 ]
 
 [tool.setuptools.packages.find]

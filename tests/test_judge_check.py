@@ -208,7 +208,7 @@ def refusal(check, *args):
     ("grading.jsonl", lambda rows: rows[1].update(grounded=None), 'mid-review-2: grounded is null, not "pass" or "fail"'),
     ("grading.jsonl", lambda rows: rows[1].update(grounded="Pass"), 'mid-review-2: grounded is "Pass", not "pass" or "fail"'),
     ("grading.jsonl", lambda rows: rows.pop(), "mid-review-2 is in results.jsonl but not in grading.jsonl"),
-    ("results.jsonl", lambda rows: rows.pop(), "mid-review-2 is in grading.jsonl but not in results.jsonl"),
+    ("grading.jsonl", lambda rows: rows.append({**rows[1], "trial": 3}), "mid-review-3 is in grading.jsonl but not in results.jsonl"),
     ("grading.jsonl", lambda rows: rows[1].update(trial=1), "mid-review-1 appears twice in {path}"),
     ("results.jsonl", lambda rows: rows[1].update(trial=1), "mid-review-1 appears twice in {path}"),
     ("grading.jsonl", lambda rows: rows[1].pop("trial"), "{path}: line 2 is not a row of grading.jsonl"),
