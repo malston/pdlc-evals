@@ -1,8 +1,10 @@
 """The file for grading by hand, written from a run the fake claude made."""
 
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -74,3 +76,23 @@ def test_a_folder_that_is_not_a_run_is_a_usage_error(tmp_path):
     done = subprocess.run([sys.executable, "-m", "pdlc_evals.grading", str(tmp_path)], capture_output=True, text=True)
     assert (done.returncode, done.stdout) == (2, "")
     assert done.stderr == f"grading: error: {tmp_path} is not a saved evalkit run (missing run.json)\n"
+
+
+def test_a_new_shell_without_the_work_folder_variable_still_finds_the_transcripts(run_folder, tmp_path, plugin_history):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    env = {name: value for name, value in os.environ.items() if name != "PDLC_EVALS_WORK_DIR"}
+    env["PDLC_PLUGIN_DIR"] = str(plugin_history.path)
+
+    def new_shell(module):
+        return subprocess.run([sys.executable, "-m", module, str(run_folder)], cwd=elsewhere, env=env, capture_output=True, text=True)
+
+    assert new_shell("pdlc_evals.grading").returncode == 0
+    path = run_folder / "grading.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    assert all(Path(row["transcript"]).is_file() for row in rows)
+    path.write_text("".join(json.dumps({**row, "correctness": "pass", "completeness": "pass", "grounded": "pass"}) + "\n" for row in rows))
+    # Free: prints each prompt, which holds the evidence read from the transcripts.
+    done = new_shell("pdlc_evals.judge_check")
+    assert (done.returncode, done.stderr) == (0, "")
+    assert "summaries: 2" in done.stdout and "<tool_calls>" in done.stdout
